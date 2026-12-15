@@ -9,6 +9,7 @@ import {
   Download,
   Link as LinkIcon,
   QrCode,
+  ScanLine,
   Smartphone,
   Wifi,
 } from 'lucide-react';
@@ -21,8 +22,9 @@ import {
   type VCardQrConfig,
   type WifiQrConfig,
 } from '@/utils/qrBarcodeUtils';
+import { CodeScannerPanel } from '@/components/qr-barcode/CodeScannerPanel';
 
-type GeneratorMode = 'qr' | 'barcode';
+type GeneratorMode = 'qr' | 'barcode' | 'scan';
 type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H';
 type BarcodeFormat = 'CODE128' | 'EAN13' | 'UPC' | 'CODE39';
 
@@ -265,72 +267,94 @@ export default function QrBarcodeGeneratorPage() {
     } else if (nextFormat === 'UPC' && !/^\d{11,12}$/.test(barcodeValue.trim())) {
       setBarcodeValue('03600029145');
     } else if (nextFormat === 'CODE39') {
-      setBarcodeValue(barcodeValue.toUpperCase().replace(/[^A-Z0-9\-. $/+%]/g, '') || 'BISWAS-2026');
+      setBarcodeValue(
+        barcodeValue.toUpperCase().replace(/[^A-Z0-9\-. $/+%]/g, '') || 'BISWAS-2026'
+      );
     }
+  };
+
+  const handleUseScannedInGenerator = (text: string, format: string) => {
+    if (format === 'QR CODE' || format === 'DATA MATRIX' || format === 'AZTEC') {
+      setQrPreset('text');
+      setPlainText(text);
+      setMode('qr');
+      return;
+    }
+
+    if (format === 'EAN-13') setBarcodeFormat('EAN13');
+    else if (format === 'UPC-A') setBarcodeFormat('UPC');
+    else if (format === 'CODE 39') setBarcodeFormat('CODE39');
+    else setBarcodeFormat('CODE128');
+
+    setBarcodeValue(text);
+    setMode('barcode');
   };
 
   const effectiveBarcodeError = barcodeValidationError || barcodeRenderError;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      {/* Header + Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-            {mode === 'qr' ? <QrCode className="w-5 h-5" /> : <Barcode className="w-5 h-5" />}
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-              QR & Barcode Generator
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              Generate customizable QR codes & 1D barcodes offline with PNG and SVG export
-            </p>
-          </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
+          {mode === 'qr' ? (
+            <QrCode className="w-5 h-5" />
+          ) : mode === 'barcode' ? (
+            <Barcode className="w-5 h-5" />
+          ) : (
+            <ScanLine className="w-5 h-5" />
+          )}
         </div>
-
-        <div
-          className="inline-flex items-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1 shadow-xs"
-          role="tablist"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'qr'}
-            onClick={() => setMode('qr')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer ${
-              mode === 'qr'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-            }`}
-          >
-            <QrCode className="w-4 h-4" />
-            <span>QR Code Generator</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'barcode'}
-            onClick={() => setMode('barcode')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer ${
-              mode === 'barcode'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-            }`}
-          >
-            <Barcode className="w-4 h-4" />
-            <span>Barcode Generator</span>
-          </button>
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            QR &amp; Barcode Studio
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+            Generate customizable QR codes &amp; 1D barcodes, or scan from camera and image files
+          </p>
         </div>
       </div>
 
-      {/* TAB A: QR Code Generator */}
-      {mode === 'qr' ? (
+      {/* 3-Tab Mode Switcher Placed Cleanly Below Header */}
+      <div
+        className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-xs w-full"
+        role="tablist"
+        aria-label="QR and Barcode Tool Modes"
+      >
+        {(
+          [
+            { id: 'qr', label: 'QR Generator', mobileLabel: 'QR Code', icon: QrCode },
+            { id: 'barcode', label: 'Barcode Generator', mobileLabel: 'Barcode', icon: Barcode },
+            { id: 'scan', label: 'Scan QR / Barcode', mobileLabel: 'Scan', icon: ScanLine },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMode(tab.id)}
+              className={`inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="sm:hidden">{tab.mobileLabel}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: QR Code Generator */}
+      {mode === 'qr' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Presets, Inputs & Customization */}
           <section className="lg:col-span-7 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs space-y-5">
-            {/* Preset Pills */}
             <div className="space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                 QR Content Preset
@@ -365,7 +389,6 @@ export default function QrBarcodeGeneratorPage() {
               </div>
             </div>
 
-            {/* Dynamic Preset Form */}
             {qrPreset === 'text' && (
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-slate-700 dark:text-zinc-200">
@@ -556,7 +579,6 @@ export default function QrBarcodeGeneratorPage() {
               </div>
             )}
 
-            {/* Customization Controls */}
             <div className="pt-4 border-t border-slate-100 dark:border-zinc-800/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex items-center gap-4">
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-zinc-300 cursor-pointer">
@@ -605,7 +627,9 @@ export default function QrBarcodeGeneratorPage() {
               <div className="sm:col-span-2">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
                   <span>Export Size</span>
-                  <span className="tabular-nums">{qrSize} × {qrSize} px</span>
+                  <span className="tabular-nums">
+                    {qrSize} × {qrSize} px
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -620,7 +644,6 @@ export default function QrBarcodeGeneratorPage() {
             </div>
           </section>
 
-          {/* Right: Live QR Preview & Export */}
           <section className="lg:col-span-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs flex flex-col items-center space-y-4">
             <div className="w-full flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
@@ -639,10 +662,7 @@ export default function QrBarcodeGeneratorPage() {
               ) : qrError ? (
                 <p className="text-xs text-rose-600 dark:text-rose-400 text-center">{qrError}</p>
               ) : (
-                <canvas
-                  ref={qrCanvasRef}
-                  className="max-w-full h-auto rounded-lg shadow-xs"
-                />
+                <canvas ref={qrCanvasRef} className="max-w-full h-auto rounded-lg shadow-xs" />
               )}
             </div>
 
@@ -675,10 +695,11 @@ export default function QrBarcodeGeneratorPage() {
             </div>
           </section>
         </div>
-      ) : (
-        /* TAB B: Barcode Generator */
+      )}
+
+      {/* TAB 2: Barcode Generator */}
+      {mode === 'barcode' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Barcode Input & Options */}
           <section className="lg:col-span-7 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs space-y-5">
             <div className="space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
@@ -724,7 +745,6 @@ export default function QrBarcodeGeneratorPage() {
               )}
             </div>
 
-            {/* Customization */}
             <div className="pt-4 border-t border-slate-100 dark:border-zinc-800/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
@@ -794,7 +814,6 @@ export default function QrBarcodeGeneratorPage() {
             </div>
           </section>
 
-          {/* Right: Live Barcode Preview & Export */}
           <section className="lg:col-span-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs flex flex-col items-center space-y-4">
             <div className="w-full flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
@@ -813,9 +832,7 @@ export default function QrBarcodeGeneratorPage() {
               ) : (
                 <svg ref={barcodeSvgRef} className="max-w-full h-auto rounded-lg" />
               )}
-              {effectiveBarcodeError && (
-                <svg ref={barcodeSvgRef} className="hidden" />
-              )}
+              {effectiveBarcodeError && <svg ref={barcodeSvgRef} className="hidden" />}
             </div>
 
             <div className="w-full grid grid-cols-2 gap-2.5">
@@ -841,6 +858,11 @@ export default function QrBarcodeGeneratorPage() {
             </div>
           </section>
         </div>
+      )}
+
+      {/* TAB 3: QR & Barcode Scanner */}
+      {mode === 'scan' && (
+        <CodeScannerPanel onUseInGenerator={handleUseScannedInGenerator} />
       )}
     </div>
   );

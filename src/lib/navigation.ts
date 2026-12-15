@@ -7,6 +7,7 @@ import {
   LandPlot,
   FileText,
   QrCode,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -79,5 +80,13 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/qr-barcode-generator',
     description: 'QR (Wi-Fi, bKash, vCard) & 1D Barcode generator',
     icon: QrCode,
+  },
+  {
+    id: 'image-tools',
+    label: 'Image Tools Studio',
+    shortLabel: 'Image Studio',
+    href: '/tools/image-tools',
+    description: 'Resize, KB compress, crop, rotate & WebP/PNG/JPG',
+    icon: ImageIcon,
   },
 ];

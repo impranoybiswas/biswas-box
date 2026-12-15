@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Poppins } from 'next/font/google';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
@@ -11,9 +11,22 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
+  applicationName: 'Biswas Box',
   title: 'Biswas Box — Personal Startpage & Utility Toolkit',
   description:
     'Fast personal browser startpage and daily productivity toolkit featuring multi-engine search, West Bengal Panjika Bengali calendar, Unicode ⇄ Bijoy converter, and BDT to Words.',
+  appleWebApp: {
+    capable: true,
+    title: 'Biswas Box',
+    statusBarStyle: 'default',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
+  ],
 };
 
 const THEME_INIT_SCRIPT = `

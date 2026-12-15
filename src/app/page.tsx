@@ -23,7 +23,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
       {/* Live Clock, Gregorian Date & West Bengal Panjika Date */}
       <DateTimeWidgets />
 
