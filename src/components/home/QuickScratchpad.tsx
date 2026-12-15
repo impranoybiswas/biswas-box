@@ -1,27 +1,73 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Check, Copy, Eraser, StickyNote } from 'lucide-react';
-import { useLocalStorageState, useMounted } from '@/hooks/useClientStorage';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Cloud, Copy, Eraser, Loader2, StickyNote } from 'lucide-react';
 
-const SCRATCHPAD_STORAGE_KEY = 'biswas-box-scratchpad-v1';
+type SyncStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 export function QuickScratchpad() {
-  const mounted = useMounted();
-  const [note, setNote] = useLocalStorageState<string>(SCRATCHPAD_STORAGE_KEY, '');
-  const [saveState, setSaveState] = useState<'idle' | 'saved'>('idle');
+  const [note, setNote] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [copied, setCopied] = useState(false);
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch('/api/scratchpad', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Failed to load scratchpad.');
+        return (await res.json()) as { content?: string };
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setNote(typeof data.content === 'string' ? data.content : '');
+          hasLoadedRef.current = true;
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSyncStatus('error');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  const persistNote = async (content: string) => {
+    setSyncStatus('saving');
+    try {
+      const res = await fetch('/api/scratchpad', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      setSyncStatus('saved');
+    } catch {
+      setSyncStatus('error');
+    }
+  };
 
   const handleChange = (value: string) => {
     setNote(value);
-    setSaveState('saved');
-  };
+    if (!hasLoadedRef.current) return;
 
-  useEffect(() => {
-    if (saveState !== 'saved') return;
-    const t = setTimeout(() => setSaveState('idle'), 1500);
-    return () => clearTimeout(t);
-  }, [saveState, note]);
+    setSyncStatus('saving');
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      void persistNote(value);
+    }, 1000);
+  };
 
   const handleCopy = async () => {
     if (!note) return;
@@ -37,7 +83,7 @@ export function QuickScratchpad() {
   return (
     <section className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs flex flex-col">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
             <StickyNote className="w-4 h-4" />
           </div>
@@ -46,17 +92,30 @@ export function QuickScratchpad() {
               Quick Scratchpad
             </h2>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Auto-saved locally in your browser
+              Auto-saved to your Google Sheet
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {saveState === 'saved' && (
-            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
-              Saved
+          {syncStatus === 'saving' && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>Saving...</span>
             </span>
           )}
+          {syncStatus === 'saved' && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+              <Cloud className="w-3 h-3" />
+              <span>Saved to Sheet</span>
+            </span>
+          )}
+          {syncStatus === 'error' && (
+            <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md">
+              Sync error
+            </span>
+          )}
+
           <button
             type="button"
             onClick={handleCopy}
@@ -88,7 +147,7 @@ export function QuickScratchpad() {
         </div>
       </div>
 
-      {!mounted ? (
+      {isLoading ? (
         <div className="h-48 rounded-xl bg-slate-100 dark:bg-zinc-800/60 animate-pulse" />
       ) : (
         <textarea
@@ -100,8 +159,8 @@ export function QuickScratchpad() {
       )}
 
       <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
-        <span>{mounted ? `${note.length} characters` : 'Loading...'}</span>
-        <span>Stored on device</span>
+        <span>{isLoading ? 'Loading note...' : `${note.length} characters`}</span>
+        <span>Synced via Google Sheets</span>
       </div>
     </section>
   );

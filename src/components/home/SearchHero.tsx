@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLocalStorageState } from '@/hooks/useClientStorage';
+import { useUserPreferences } from '@/hooks/useUserPreferences';
 
 interface SearchEngine {
   id: string;
@@ -65,15 +66,11 @@ const SEARCH_ENGINES: SearchEngine[] = [
   },
 ];
 
-const ENGINE_STORAGE_KEY = 'biswas-box-search-engine';
 const NEWTAB_STORAGE_KEY = 'biswas-box-search-newtab';
 
 export function SearchHero() {
   const [query, setQuery] = useState('');
-  const [selectedEngineId, setSelectedEngineId] = useLocalStorageState<string>(
-    ENGINE_STORAGE_KEY,
-    'google'
-  );
+  const { defaultSearchEngine, setDefaultSearchEngine, isSynced } = useUserPreferences();
   const [openInNewTab, setOpenInNewTab] = useLocalStorageState<boolean>(
     NEWTAB_STORAGE_KEY,
     false
@@ -81,7 +78,7 @@ export function SearchHero() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const activeEngine =
-    SEARCH_ENGINES.find((e) => e.id === selectedEngineId) ?? SEARCH_ENGINES[0];
+    SEARCH_ENGINES.find((e) => e.id === defaultSearchEngine) ?? SEARCH_ENGINES[0];
   const ActiveEngineIcon = activeEngine.icon;
 
   useEffect(() => {
@@ -112,7 +109,7 @@ export function SearchHero() {
   }, []);
 
   const handleEngineChange = (engineId: string) => {
-    setSelectedEngineId(engineId);
+    setDefaultSearchEngine(engineId);
     inputRef.current?.focus();
   };
 
@@ -172,18 +169,25 @@ export function SearchHero() {
           })}
         </div>
 
-        <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={openInNewTab}
-            onChange={handleToggleNewTab}
-            className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
-          />
-          <span className="inline-flex items-center gap-1">
-            New tab
-            <ExternalLink className="w-3 h-3" />
-          </span>
-        </label>
+        <div className="flex items-center gap-3">
+          {isSynced && (
+            <span className="hidden sm:inline-block text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+              Synced default
+            </span>
+          )}
+          <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={openInNewTab}
+              onChange={handleToggleNewTab}
+              className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+            />
+            <span className="inline-flex items-center gap-1">
+              New tab
+              <ExternalLink className="w-3 h-3" />
+            </span>
+          </label>
+        </div>
       </div>
 
       {/* Unified Sleek Search Pill */}

@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Banknote,
   BookmarkPlus,
   Check,
   Clock,
+  Cloud,
   Copy,
   Eraser,
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useLocalStorageState, useMounted } from '@/hooks/useClientStorage';
 import {
   type BanglaLakhWord,
   type CurrencyUnit,
@@ -19,6 +19,8 @@ import {
   formatBangladeshiInput,
   sanitizeNumericInput,
 } from '@/utils/bdtToWords';
+import { useLocalStorageState, useMounted } from '@/hooks/useClientStorage';
+import { useSession } from '@/lib/auth-client';
 
 interface ConversionHistoryItem {
   id: string;
@@ -26,7 +28,7 @@ interface ConversionHistoryItem {
   formattedNumber: string;
   englishWords: string;
   banglaWords: string;
-  createdAt: number;
+  createdAt: number | string;
 }
 
 const HISTORY_STORAGE_KEY = 'biswas-box-bdt-history-v1';
@@ -42,15 +44,55 @@ const PRESET_INCREMENTS = [
 
 export default function BdtToWordsPage() {
   const mounted = useMounted();
+  const { data: session, isPending: isSessionPending } = useSession();
+  const userId = session?.user?.id ?? null;
+
   const [rawInput, setRawInput] = useState('12,50,750.50');
   const [currencyUnit, setCurrencyUnit] = useState<CurrencyUnit>('Taka');
   const [includeOnly, setIncludeOnly] = useState(true);
   const [banglaLakhWord, setBanglaLakhWord] = useState<BanglaLakhWord>('লক্ষ');
   const [copiedTarget, setCopiedTarget] = useState<'english' | 'bangla' | null>(null);
-  const [history, setHistory] = useLocalStorageState<ConversionHistoryItem[]>(
+
+  const [localHistory, setLocalHistory] = useLocalStorageState<ConversionHistoryItem[]>(
     HISTORY_STORAGE_KEY,
     EMPTY_HISTORY
   );
+  const [cloudHistory, setCloudHistory] = useState<ConversionHistoryItem[]>([]);
+  const [loadingCloudUserId, setLoadingCloudUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) setLoadingCloudUserId(userId);
+        return fetch('/api/bdt-history', { cache: 'no-store' });
+      })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { items?: ConversionHistoryItem[] };
+      })
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.items)) {
+          setCloudHistory(data.items);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingCloudUserId(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const history = userId ? cloudHistory : localHistory;
+  const isHistoryLoading =
+    !mounted ||
+    isSessionPending ||
+    (Boolean(userId) && loadingCloudUserId === userId);
 
   const result = useMemo(
     () =>
@@ -62,10 +104,6 @@ export default function BdtToWordsPage() {
     [rawInput, currencyUnit, includeOnly, banglaLakhWord]
   );
 
-  const persistHistory = (items: ConversionHistoryItem[]) => {
-    setHistory(items);
-  };
-
   const addToHistory = (entry: {
     formattedNumber: string;
     sanitizedNumeric: string;
@@ -74,24 +112,57 @@ export default function BdtToWordsPage() {
   }) => {
     if (!entry.formattedNumber || !entry.englishWords) return;
 
-    setHistory((prev) => {
+    const tempItem: ConversionHistoryItem = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      amount: entry.sanitizedNumeric,
+      formattedNumber: entry.formattedNumber,
+      englishWords: entry.englishWords,
+      banglaWords: entry.banglaWords,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (!userId) {
+      setLocalHistory((prev) => {
+        const deduped = prev.filter(
+          (item) =>
+            item.formattedNumber !== entry.formattedNumber ||
+            item.englishWords !== entry.englishWords
+        );
+        return [tempItem, ...deduped].slice(0, MAX_HISTORY_ITEMS);
+      });
+      return;
+    }
+
+    // Optimistic cloud update + Google Sheets persistence
+    setCloudHistory((prev) => {
       const deduped = prev.filter(
         (item) =>
           item.formattedNumber !== entry.formattedNumber ||
           item.englishWords !== entry.englishWords
       );
-      return [
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          amount: entry.sanitizedNumeric,
-          formattedNumber: entry.formattedNumber,
-          englishWords: entry.englishWords,
-          banglaWords: entry.banglaWords,
-          createdAt: Date.now(),
-        },
-        ...deduped,
-      ].slice(0, MAX_HISTORY_ITEMS);
+      return [tempItem, ...deduped].slice(0, MAX_HISTORY_ITEMS);
     });
+
+    fetch('/api/bdt-history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: entry.sanitizedNumeric,
+        formattedNumber: entry.formattedNumber,
+        englishWords: entry.englishWords,
+        banglaWords: entry.banglaWords,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { item?: ConversionHistoryItem };
+        if (data.item) {
+          setCloudHistory((prev) =>
+            prev.map((item) => (item.id === tempItem.id ? data.item! : item))
+          );
+        }
+      })
+      .catch(() => {});
   };
 
   const handleInputChange = (value: string) => {
@@ -140,7 +211,15 @@ export default function BdtToWordsPage() {
   };
 
   const handleClearHistory = () => {
-    persistHistory([]);
+    if (!userId) {
+      setLocalHistory(EMPTY_HISTORY);
+      return;
+    }
+    const prev = cloudHistory;
+    setCloudHistory(EMPTY_HISTORY);
+    fetch('/api/bdt-history', { method: 'DELETE' }).catch(() => {
+      setCloudHistory(prev);
+    });
   };
 
   return (
@@ -209,7 +288,7 @@ export default function BdtToWordsPage() {
           <p className="text-xs text-rose-600 dark:text-rose-400">{result.errorMessage}</p>
         )}
 
-        {/* Quick Presets & Formatting Options */}
+        {/* Quick Presets & Save */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
@@ -274,7 +353,7 @@ export default function BdtToWordsPage() {
             </button>
           </div>
 
-          <div className="min-h-24 p-4 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 flex items-center">
+          <div className="min-h-[96px] p-4 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 flex items-center">
             {result.isValid && result.englishWords ? (
               <p className="text-base sm:text-lg font-medium text-slate-900 dark:text-zinc-100 leading-relaxed">
                 {result.englishWords}
@@ -286,7 +365,6 @@ export default function BdtToWordsPage() {
             )}
           </div>
 
-          {/* English Toggles */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
             <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-zinc-800 p-0.5 bg-slate-50 dark:bg-zinc-950/60">
               {(['Taka', 'BDT'] as const).map((unit) => (
@@ -349,7 +427,7 @@ export default function BdtToWordsPage() {
             </button>
           </div>
 
-          <div className="min-h-24 p-4 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 flex items-center">
+          <div className="min-h-[96px] p-4 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 flex items-center">
             {result.isValid && result.banglaWords ? (
               <p className="text-base sm:text-lg font-medium text-slate-900 dark:text-zinc-100 leading-relaxed">
                 {result.banglaWords}
@@ -361,7 +439,6 @@ export default function BdtToWordsPage() {
             )}
           </div>
 
-          {/* Bangla Lakh / Lokkho Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
             <span className="text-slate-500 dark:text-zinc-400">শব্দ পছন্দ:</span>
             <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-zinc-800 p-0.5 bg-slate-50 dark:bg-zinc-950/60">
@@ -386,15 +463,21 @@ export default function BdtToWordsPage() {
 
       {/* Recent Conversion History */}
       <section className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-zinc-100">
               Recent Conversion History
             </h2>
+            {userId && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <Cloud className="w-2.5 h-2.5" />
+                Sheet Synced
+              </span>
+            )}
           </div>
 
-          {mounted && history.length > 0 && (
+          {!isHistoryLoading && history.length > 0 && (
             <button
               type="button"
               onClick={handleClearHistory}
@@ -406,7 +489,7 @@ export default function BdtToWordsPage() {
           )}
         </div>
 
-        {!mounted ? (
+        {isHistoryLoading ? (
           <div className="h-20 rounded-xl bg-slate-100 dark:bg-zinc-800/60 animate-pulse" />
         ) : history.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-400 border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
