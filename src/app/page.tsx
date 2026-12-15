@@ -5,8 +5,6 @@ import { Cloud, Lock } from 'lucide-react';
 import { signIn, useSession } from '@/lib/auth-client';
 import { DateTimeWidgets } from '@/components/home/DateTimeWidgets';
 import { SearchHero } from '@/components/home/SearchHero';
-import { PinnedToolsBar } from '@/components/home/PinnedToolsBar';
-import { QuickBookmarks } from '@/components/home/QuickBookmarks';
 import { QuickScratchpad } from '@/components/home/QuickScratchpad';
 
 export default function HomePage() {
@@ -23,25 +21,18 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
-      {/* Live Clock, Gregorian Date & West Bengal Panjika Date */}
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+      {/* Borderless Bengali Date Header */}
       <DateTimeWidgets />
 
-      {/* Multi-Engine Search Box */}
+      {/* Borderless Multi-Engine Search Box */}
       <SearchHero />
 
-      {/* Auth-Gated Cloud Workspace */}
+      {/* Auth-Gated Cloud Quick Scratchpad */}
       {isPending ? (
-        <div className="space-y-4">
-          <div className="h-36 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 animate-pulse" />
-          <div className="h-44 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 animate-pulse" />
-        </div>
+        <div className="h-52 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 animate-pulse" />
       ) : session?.user ? (
-        <div className="space-y-5">
-          <PinnedToolsBar />
-          <QuickBookmarks />
-          <QuickScratchpad />
-        </div>
+        <QuickScratchpad />
       ) : (
         <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-900/70 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-center gap-3">
@@ -49,7 +40,7 @@ export default function HomePage() {
               <Lock className="w-4 h-4" />
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300">
-              Sign in with Google to unlock your cloud-synced <strong>Speed Dial</strong>, <strong>Quick Scratchpad</strong> &amp; <strong>Preferences</strong>.
+              Sign in with Google to unlock your cloud-synced <strong>Quick Scratchpad</strong>, <strong>Bookmarks</strong> &amp; <strong>Preferences</strong>.
             </p>
           </div>
           <button

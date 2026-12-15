@@ -140,9 +140,9 @@ export function SearchHero() {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 sm:p-6 shadow-xs space-y-3.5">
+    <section className="py-1 space-y-4">
       {/* Engine Selector Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="tablist"
@@ -158,10 +158,10 @@ export function SearchHero() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => handleEngineChange(engine.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   isSelected
-                    ? "bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs"
-                    : "bg-slate-100/85 dark:bg-zinc-800/75 text-slate-600 dark:text-zinc-300 hover:bg-slate-200/80 dark:hover:bg-zinc-800"
+                    ? "bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm scale-[1.02]"
+                    : "bg-white/75 dark:bg-zinc-900/70 text-slate-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-zinc-100"
                 }`}
               >
                 <Icon
@@ -177,11 +177,11 @@ export function SearchHero() {
 
         <div className="flex items-center gap-3">
           {isSynced && (
-            <span className="hidden sm:inline-block text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+            <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
               Synced default
             </span>
           )}
-          <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 cursor-pointer select-none hover:text-slate-800 dark:hover:text-zinc-200 transition">
             <input
               type="checkbox"
               checked={openInNewTab}
@@ -196,12 +196,12 @@ export function SearchHero() {
         </div>
       </div>
 
-      {/* Unified Sleek Search Pill */}
+      {/* Floating Borderless Search Pill */}
       <form
         onSubmit={handleSearch}
-        className="group relative flex items-center rounded-full border border-slate-200 dark:border-zinc-700/80 bg-slate-50/80 dark:bg-zinc-950/75 p-1.5 shadow-2xs focus-within:ring-2 focus-within:ring-emerald-500/25 focus-within:border-emerald-500 focus-within:bg-white dark:focus-within:bg-zinc-950 transition"
+        className="group relative flex items-center rounded-full bg-white/95 dark:bg-zinc-900/95 p-1.5 shadow-lg shadow-slate-200/60 dark:shadow-black/35 ring-1 ring-slate-200/70 dark:ring-zinc-800/80 focus-within:ring-2 focus-within:ring-emerald-500/50 focus-within:shadow-emerald-500/10 transition-all duration-200"
       >
-        <div className="pl-3 pr-2 flex items-center justify-center pointer-events-none">
+        <div className="pl-3.5 pr-2.5 flex items-center justify-center pointer-events-none">
           <ActiveEngineIcon className={`w-5 h-5 ${activeEngine.accentClass}`} />
         </div>
 
@@ -213,7 +213,7 @@ export function SearchHero() {
           placeholder={activeEngine.placeholder}
           aria-label={`Search using ${activeEngine.name}`}
           autoFocus
-          className="flex-1 min-w-0 h-11 bg-transparent text-sm sm:text-base text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none "
+          className="flex-1 min-w-0 h-12 bg-transparent text-sm sm:text-base text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none"
         />
 
         <div className="flex items-center gap-1">
@@ -225,7 +225,7 @@ export function SearchHero() {
                 inputRef.current?.focus();
               }}
               aria-label="Clear search query"
-              className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-zinc-800 transition cursor-pointer"
+              className="p-2 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -235,7 +235,7 @@ export function SearchHero() {
             type="submit"
             aria-label={`Search ${activeEngine.name}`}
             title={`Search ${activeEngine.name}`}
-            className="w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex items-center justify-center shadow-xs transition cursor-pointer shrink-0"
+            className="w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition-all duration-200 cursor-pointer shrink-0"
           >
             <Search className="w-5 h-5" />
           </button>

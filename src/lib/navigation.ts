@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Home,
+  Bookmark,
   ArrowLeftRight,
   Banknote,
   CalendarClock,
@@ -33,8 +34,16 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Home Startpage',
     shortLabel: 'Home',
     href: '/',
-    description: 'Search, Bengali Panjika, bookmarks & notes',
+    description: 'Search, Bengali Panjika & quick notes',
     icon: Home,
+  },
+  {
+    id: 'bookmarks',
+    label: 'Bookmarks',
+    shortLabel: 'Bookmarks',
+    href: '/tools/bookmarks',
+    description: 'Cloud bookmarks, folders, search & quick launch',
+    icon: Bookmark,
   },
   {
     id: 'unicode-bijoy',
