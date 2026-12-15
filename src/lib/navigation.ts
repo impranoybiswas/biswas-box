@@ -8,6 +8,9 @@ import {
   FileText,
   QrCode,
   Image as ImageIcon,
+  Code2,
+  Percent,
+  GraduationCap,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -51,7 +54,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'age-calculator',
-    label: 'Exact Age Calculator',
+    label: 'Age Calculator',
     shortLabel: 'Age',
     href: '/tools/age-calculator',
     description: 'Bangladeshi Govt. job age & eligibility check',
@@ -88,5 +91,29 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/image-tools',
     description: 'Resize, KB compress, crop, rotate & WebP/PNG/JPG',
     icon: ImageIcon,
+  },
+  {
+    id: 'dev-toolkit',
+    label: 'Dev Toolkit',
+    shortLabel: 'Dev Tools',
+    href: '/tools/dev-toolkit',
+    description: 'JSON, Base64/URL, JWT decoder, Regex & Password',
+    icon: Code2,
+  },
+  {
+    id: 'percentage-vat-calculator',
+    label: 'Percentage, VAT & Discount',
+    shortLabel: 'VAT & Discount',
+    href: '/tools/percentage-vat-calculator',
+    description: 'Sequential discount, BD VAT extract & % math',
+    icon: Percent,
+  },
+  {
+    id: 'cgpa-calculator',
+    label: 'GPA & CGPA Calculator',
+    shortLabel: 'CGPA',
+    href: '/tools/cgpa-calculator',
+    description: 'NU Honours, BD university GPA & target planner',
+    icon: GraduationCap,
   },
 ];

@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from "react";
 import {
   Cake,
   Calendar,
@@ -8,54 +8,68 @@ import {
   CalendarClock,
   Check,
   Copy,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   calculateExactAge,
   getTodayParsedDate,
   parseFlexibleDate,
   toISODateString,
-} from '@/utils/ageCalculator';
-import { useMounted } from '@/hooks/useClientStorage';
+} from "@/utils/ageCalculator";
+import { useMounted } from "@/hooks/useClientStorage";
 
 function formatReadableDate(iso: string): string {
   const parsed = parseFlexibleDate(iso);
-  if (!parsed) return '';
+  if (!parsed) return "";
   const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-  return dt.toLocaleDateString('en-US', {
-    timeZone: 'UTC',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+  return dt.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   });
 }
 
 export default function AgeCalculatorPage() {
   const mounted = useMounted();
 
-  const [dobIso, setDobIso] = useState('1998-06-15');
+  const [dobIso, setDobIso] = useState("1996-11-01");
   // null means "use today's date" (computed client-side after mount)
-  const [targetOverrideIso, setTargetOverrideIso] = useState<string | null>(null);
+  const [targetOverrideIso, setTargetOverrideIso] = useState<string | null>(
+    null,
+  );
   const [copied, setCopied] = useState(false);
 
   const todayParsed = mounted ? getTodayParsedDate() : null;
-  const todayIso = todayParsed ? toISODateString(todayParsed) : '';
+  const todayIso = todayParsed ? toISODateString(todayParsed) : "";
   const effectiveTargetIso = targetOverrideIso ?? todayIso;
 
-  const applyTargetPreset = (preset: 'today' | 'first_of_month' | 'end_of_month') => {
+  const applyTargetPreset = (
+    preset: "today" | "first_of_month" | "end_of_month",
+  ) => {
     if (!todayParsed) return;
-    if (preset === 'today') {
+    if (preset === "today") {
       setTargetOverrideIso(null);
       return;
     }
-    if (preset === 'first_of_month') {
+    if (preset === "first_of_month") {
       setTargetOverrideIso(
-        toISODateString({ year: todayParsed.year, month: todayParsed.month, day: 1 })
+        toISODateString({
+          year: todayParsed.year,
+          month: todayParsed.month,
+          day: 1,
+        }),
       );
       return;
     }
-    const lastDay = new Date(Date.UTC(todayParsed.year, todayParsed.month, 0)).getUTCDate();
+    const lastDay = new Date(
+      Date.UTC(todayParsed.year, todayParsed.month, 0),
+    ).getUTCDate();
     setTargetOverrideIso(
-      toISODateString({ year: todayParsed.year, month: todayParsed.month, day: lastDay })
+      toISODateString({
+        year: todayParsed.year,
+        month: todayParsed.month,
+        day: lastDay,
+      }),
     );
   };
 
@@ -72,7 +86,9 @@ export default function AgeCalculatorPage() {
   };
 
   const dobReadable = formatReadableDate(dobIso);
-  const targetReadable = effectiveTargetIso ? formatReadableDate(effectiveTargetIso) : '';
+  const targetReadable = effectiveTargetIso
+    ? formatReadableDate(effectiveTargetIso)
+    : "";
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
@@ -83,7 +99,7 @@ export default function AgeCalculatorPage() {
         </div>
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Exact Age Calculator
+            Age Calculator
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
             Precision calendar age &amp; date-difference calculator
@@ -149,25 +165,25 @@ export default function AgeCalculatorPage() {
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <button
                 type="button"
-                onClick={() => applyTargetPreset('today')}
+                onClick={() => applyTargetPreset("today")}
                 className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition cursor-pointer ${
                   targetOverrideIso === null
-                    ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                    : 'border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 hover:border-emerald-500/40 text-slate-600 dark:text-zinc-300'
+                    ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                    : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 hover:border-emerald-500/40 text-slate-600 dark:text-zinc-300"
                 }`}
               >
                 Today
               </button>
               <button
                 type="button"
-                onClick={() => applyTargetPreset('first_of_month')}
+                onClick={() => applyTargetPreset("first_of_month")}
                 className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 hover:border-emerald-500/40 text-[11px] font-medium text-slate-600 dark:text-zinc-300 transition cursor-pointer"
               >
                 1st of Month
               </button>
               <button
                 type="button"
-                onClick={() => applyTargetPreset('end_of_month')}
+                onClick={() => applyTargetPreset("end_of_month")}
                 className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 hover:border-emerald-500/40 text-[11px] font-medium text-slate-600 dark:text-zinc-300 transition cursor-pointer"
               >
                 Last Day of Month
@@ -207,7 +223,9 @@ export default function AgeCalculatorPage() {
                 {copied ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-emerald-600 dark:text-emerald-400">Copied!</span>
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      Copied!
+                    </span>
                   </>
                 ) : (
                   <>
@@ -221,9 +239,9 @@ export default function AgeCalculatorPage() {
             <div className="grid grid-cols-3 gap-3 sm:gap-4">
               {(
                 [
-                  { label: 'Years', value: result.age.years },
-                  { label: 'Months', value: result.age.months },
-                  { label: 'Days', value: result.age.days },
+                  { label: "Years", value: result.age.years },
+                  { label: "Months", value: result.age.months },
+                  { label: "Days", value: result.age.days },
                 ] as const
               ).map((unit) => (
                 <div
@@ -249,29 +267,37 @@ export default function AgeCalculatorPage() {
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/60 dark:border-zinc-800">
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">Months</div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Months
+                  </div>
                   <div className="text-base sm:text-lg font-semibold tabular-nums mt-0.5 text-slate-900 dark:text-zinc-100">
                     {result.totalMonths.toLocaleString()}
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/60 dark:border-zinc-800">
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">Weeks</div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Weeks
+                  </div>
                   <div className="text-base sm:text-lg font-semibold tabular-nums mt-0.5 text-slate-900 dark:text-zinc-100">
                     {result.totalWeeks.toLocaleString()}
                     <span className="text-xs font-normal text-slate-400">
-                      {' '}
+                      {" "}
                       +{result.remainingWeekDays}d
                     </span>
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/60 dark:border-zinc-800">
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">Days</div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Days
+                  </div>
                   <div className="text-base sm:text-lg font-semibold tabular-nums mt-0.5 text-slate-900 dark:text-zinc-100">
                     {result.totalDays.toLocaleString()}
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/60 dark:border-zinc-800">
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">Hours</div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Hours
+                  </div>
                   <div className="text-base sm:text-lg font-semibold tabular-nums mt-0.5 text-slate-900 dark:text-zinc-100">
                     {result.totalHours.toLocaleString()}
                   </div>

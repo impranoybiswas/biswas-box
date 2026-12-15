@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
-import JsBarcode from 'jsbarcode';
+import { useEffect, useMemo, useRef, useState } from "react";
+import QRCode from "qrcode";
+import JsBarcode from "jsbarcode";
 import {
   Barcode,
   Contact,
@@ -12,7 +12,7 @@ import {
   ScanLine,
   Smartphone,
   Wifi,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   buildPaymentQrPayload,
   buildVCardQrPayload,
@@ -21,15 +21,15 @@ import {
   type QrPresetType,
   type VCardQrConfig,
   type WifiQrConfig,
-} from '@/utils/qrBarcodeUtils';
-import { CodeScannerPanel } from '@/components/qr-barcode/CodeScannerPanel';
+} from "@/utils/qrBarcodeUtils";
+import { CodeScannerPanel } from "@/components/qr-barcode/CodeScannerPanel";
 
-type GeneratorMode = 'qr' | 'barcode' | 'scan';
-type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H';
-type BarcodeFormat = 'CODE128' | 'EAN13' | 'UPC' | 'CODE39';
+type GeneratorMode = "qr" | "barcode" | "scan";
+type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
+type BarcodeFormat = "CODE128" | "EAN13" | "UPC" | "CODE39";
 
 function triggerDownload(url: string, filename: string) {
-  const link = document.createElement('a');
+  const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
@@ -37,92 +37,97 @@ function triggerDownload(url: string, filename: string) {
   document.body.removeChild(link);
 }
 
-function validateBarcodeData(format: BarcodeFormat, data: string): string | null {
+function validateBarcodeData(
+  format: BarcodeFormat,
+  data: string,
+): string | null {
   const trimmed = data.trim();
-  if (!trimmed) return 'Enter text or digits to generate a barcode.';
+  if (!trimmed) return "Enter text or digits to generate a barcode.";
 
-  if (format === 'EAN13') {
+  if (format === "EAN13") {
     if (!/^\d{12,13}$/.test(trimmed)) {
-      return 'EAN-13 requires exactly 12 digits (or 13 digits with valid checksum).';
+      return "EAN-13 requires exactly 12 digits (or 13 digits with valid checksum).";
     }
-  } else if (format === 'UPC') {
+  } else if (format === "UPC") {
     if (!/^\d{11,12}$/.test(trimmed)) {
-      return 'UPC-A requires exactly 11 digits (or 12 digits with valid checksum).';
+      return "UPC-A requires exactly 11 digits (or 12 digits with valid checksum).";
     }
-  } else if (format === 'CODE39') {
+  } else if (format === "CODE39") {
     if (!/^[A-Z0-9\-. $/+%]+$/.test(trimmed)) {
-      return 'CODE39 supports uppercase A-Z, digits 0-9, space, and - . $ / + %.';
+      return "CODE39 supports uppercase A-Z, digits 0-9, space, and - . $ / + %.";
     }
   }
   return null;
 }
 
 export default function QrBarcodeGeneratorPage() {
-  const [mode, setMode] = useState<GeneratorMode>('qr');
+  const [mode, setMode] = useState<GeneratorMode>("qr");
 
   // --- QR Code State ---
-  const [qrPreset, setQrPreset] = useState<QrPresetType>('text');
-  const [plainText, setPlainText] = useState('https://biswasbox.local');
+  const [qrPreset, setQrPreset] = useState<QrPresetType>("text");
+  const [plainText, setPlainText] = useState("https://biswasbox.local");
   const [wifi, setWifi] = useState<WifiQrConfig>({
-    ssid: 'Biswas-Home-5G',
-    password: '',
-    encryption: 'WPA',
+    ssid: "Biswas-Home-5G",
+    password: "",
+    encryption: "WPA",
     hidden: false,
   });
   const [payment, setPayment] = useState<PaymentQrConfig>({
-    provider: 'bKash',
-    accountNumber: '01700000000',
-    amount: '',
-    reference: 'Invoice #101',
+    provider: "bKash",
+    accountNumber: "01700000000",
+    amount: "",
+    reference: "Invoice #101",
   });
   const [vcard, setVcard] = useState<VCardQrConfig>({
-    fullName: '',
-    phone: '',
-    email: '',
-    organization: '',
+    fullName: "",
+    phone: "",
+    email: "",
+    organization: "",
   });
 
-  const [qrFgColor, setQrFgColor] = useState('#0f172a');
-  const [qrBgColor, setQrBgColor] = useState('#ffffff');
+  const [qrFgColor, setQrFgColor] = useState("#0f172a");
+  const [qrBgColor, setQrBgColor] = useState("#ffffff");
   const [qrSize, setQrSize] = useState(256);
-  const [qrEcc, setQrEcc] = useState<ErrorCorrectionLevel>('M');
+  const [qrEcc, setQrEcc] = useState<ErrorCorrectionLevel>("M");
   const [qrError, setQrError] = useState<string | null>(null);
 
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // --- Barcode State ---
-  const [barcodeFormat, setBarcodeFormat] = useState<BarcodeFormat>('CODE128');
-  const [barcodeValue, setBarcodeValue] = useState('BISWAS-BOX-2026');
+  const [barcodeFormat, setBarcodeFormat] = useState<BarcodeFormat>("CODE128");
+  const [barcodeValue, setBarcodeValue] = useState("BISWAS-BOX-2026");
   const [barWidth, setBarWidth] = useState(2);
   const [barHeight, setBarHeight] = useState(90);
-  const [barLineColor, setBarLineColor] = useState('#0f172a');
-  const [barBgColor, setBarBgColor] = useState('#ffffff');
+  const [barLineColor, setBarLineColor] = useState("#0f172a");
+  const [barBgColor, setBarBgColor] = useState("#ffffff");
   const [showBarText, setShowBarText] = useState(true);
-  const [barcodeRenderError, setBarcodeRenderError] = useState<string | null>(null);
+  const [barcodeRenderError, setBarcodeRenderError] = useState<string | null>(
+    null,
+  );
 
   const barcodeSvgRef = useRef<SVGSVGElement>(null);
 
   const qrPayload = useMemo(() => {
     switch (qrPreset) {
-      case 'text':
+      case "text":
         return plainText.trim();
-      case 'wifi':
+      case "wifi":
         return buildWifiQrPayload(wifi);
-      case 'payment':
+      case "payment":
         return buildPaymentQrPayload(payment);
-      case 'vcard':
+      case "vcard":
         return buildVCardQrPayload(vcard);
     }
   }, [qrPreset, plainText, wifi, payment, vcard]);
 
   // Render QR onto <canvas>
   useEffect(() => {
-    if (mode !== 'qr') return;
+    if (mode !== "qr") return;
     const canvas = qrCanvasRef.current;
     if (!canvas) return;
 
     if (!qrPayload) {
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext("2d");
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
@@ -142,7 +147,9 @@ export default function QrBarcodeGeneratorPage() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setQrError(err instanceof Error ? err.message : 'Unable to generate QR code.');
+          setQrError(
+            err instanceof Error ? err.message : "Unable to generate QR code.",
+          );
         }
       });
 
@@ -153,17 +160,17 @@ export default function QrBarcodeGeneratorPage() {
 
   const barcodeValidationError = useMemo(
     () => validateBarcodeData(barcodeFormat, barcodeValue),
-    [barcodeFormat, barcodeValue]
+    [barcodeFormat, barcodeValue],
   );
 
   // Render 1D Barcode onto <svg>
   useEffect(() => {
-    if (mode !== 'barcode') return;
+    if (mode !== "barcode") return;
     const svgEl = barcodeSvgRef.current;
     if (!svgEl) return;
 
     if (barcodeValidationError) {
-      svgEl.innerHTML = '';
+      svgEl.innerHTML = "";
       return;
     }
 
@@ -180,9 +187,11 @@ export default function QrBarcodeGeneratorPage() {
       });
       Promise.resolve().then(() => setBarcodeRenderError(null));
     } catch (err: unknown) {
-      svgEl.innerHTML = '';
+      svgEl.innerHTML = "";
       const msg =
-        err instanceof Error ? err.message : 'Invalid data for the selected barcode format.';
+        err instanceof Error
+          ? err.message
+          : "Invalid data for the selected barcode format.";
       Promise.resolve().then(() => setBarcodeRenderError(msg));
     }
   }, [
@@ -200,14 +209,14 @@ export default function QrBarcodeGeneratorPage() {
   const handleDownloadQrPng = () => {
     const canvas = qrCanvasRef.current;
     if (!canvas || !qrPayload) return;
-    const dataUrl = canvas.toDataURL('image/png');
+    const dataUrl = canvas.toDataURL("image/png");
     triggerDownload(dataUrl, `biswas-box-qr-${qrPreset}.png`);
   };
 
   const handleDownloadQrSvg = async () => {
     if (!qrPayload) return;
     const svgString = await QRCode.toString(qrPayload, {
-      type: 'svg',
+      type: "svg",
       width: qrSize,
       margin: 2,
       errorCorrectionLevel: qrEcc,
@@ -216,7 +225,7 @@ export default function QrBarcodeGeneratorPage() {
         light: qrBgColor,
       },
     });
-    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     triggerDownload(url, `biswas-box-qr-${qrPreset}.svg`);
     URL.revokeObjectURL(url);
@@ -227,7 +236,7 @@ export default function QrBarcodeGeneratorPage() {
     if (!svgEl || barcodeValidationError || barcodeRenderError) return;
     const serializer = new XMLSerializer();
     const svgSource = serializer.serializeToString(svgEl);
-    const blob = new Blob([svgSource], { type: 'image/svg+xml;charset=utf-8' });
+    const blob = new Blob([svgSource], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     triggerDownload(url, `biswas-box-${barcodeFormat.toLowerCase()}.svg`);
     URL.revokeObjectURL(url);
@@ -238,21 +247,26 @@ export default function QrBarcodeGeneratorPage() {
     if (!svgEl || barcodeValidationError || barcodeRenderError) return;
     const serializer = new XMLSerializer();
     const svgSource = serializer.serializeToString(svgEl);
-    const svgBlob = new Blob([svgSource], { type: 'image/svg+xml;charset=utf-8' });
+    const svgBlob = new Blob([svgSource], {
+      type: "image/svg+xml;charset=utf-8",
+    });
     const url = URL.createObjectURL(svgBlob);
 
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
+      const canvas = document.createElement("canvas");
       canvas.width = img.width || 400;
       canvas.height = img.height || 140;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.fillStyle = barBgColor;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0);
-        const pngUrl = canvas.toDataURL('image/png');
-        triggerDownload(pngUrl, `biswas-box-${barcodeFormat.toLowerCase()}.png`);
+        const pngUrl = canvas.toDataURL("image/png");
+        triggerDownload(
+          pngUrl,
+          `biswas-box-${barcodeFormat.toLowerCase()}.png`,
+        );
       }
       URL.revokeObjectURL(url);
     };
@@ -262,32 +276,40 @@ export default function QrBarcodeGeneratorPage() {
   const handleFormatChange = (nextFormat: BarcodeFormat) => {
     setBarcodeFormat(nextFormat);
     setBarcodeRenderError(null);
-    if (nextFormat === 'EAN13' && !/^\d{12,13}$/.test(barcodeValue.trim())) {
-      setBarcodeValue('890103089551');
-    } else if (nextFormat === 'UPC' && !/^\d{11,12}$/.test(barcodeValue.trim())) {
-      setBarcodeValue('03600029145');
-    } else if (nextFormat === 'CODE39') {
+    if (nextFormat === "EAN13" && !/^\d{12,13}$/.test(barcodeValue.trim())) {
+      setBarcodeValue("890103089551");
+    } else if (
+      nextFormat === "UPC" &&
+      !/^\d{11,12}$/.test(barcodeValue.trim())
+    ) {
+      setBarcodeValue("03600029145");
+    } else if (nextFormat === "CODE39") {
       setBarcodeValue(
-        barcodeValue.toUpperCase().replace(/[^A-Z0-9\-. $/+%]/g, '') || 'BISWAS-2026'
+        barcodeValue.toUpperCase().replace(/[^A-Z0-9\-. $/+%]/g, "") ||
+          "BISWAS-2026",
       );
     }
   };
 
   const handleUseScannedInGenerator = (text: string, format: string) => {
-    if (format === 'QR CODE' || format === 'DATA MATRIX' || format === 'AZTEC') {
-      setQrPreset('text');
+    if (
+      format === "QR CODE" ||
+      format === "DATA MATRIX" ||
+      format === "AZTEC"
+    ) {
+      setQrPreset("text");
       setPlainText(text);
-      setMode('qr');
+      setMode("qr");
       return;
     }
 
-    if (format === 'EAN-13') setBarcodeFormat('EAN13');
-    else if (format === 'UPC-A') setBarcodeFormat('UPC');
-    else if (format === 'CODE 39') setBarcodeFormat('CODE39');
-    else setBarcodeFormat('CODE128');
+    if (format === "EAN-13") setBarcodeFormat("EAN13");
+    else if (format === "UPC-A") setBarcodeFormat("UPC");
+    else if (format === "CODE 39") setBarcodeFormat("CODE39");
+    else setBarcodeFormat("CODE128");
 
     setBarcodeValue(text);
-    setMode('barcode');
+    setMode("barcode");
   };
 
   const effectiveBarcodeError = barcodeValidationError || barcodeRenderError;
@@ -297,9 +319,9 @@ export default function QrBarcodeGeneratorPage() {
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
-          {mode === 'qr' ? (
+          {mode === "qr" ? (
             <QrCode className="w-5 h-5" />
-          ) : mode === 'barcode' ? (
+          ) : mode === "barcode" ? (
             <Barcode className="w-5 h-5" />
           ) : (
             <ScanLine className="w-5 h-5" />
@@ -310,7 +332,8 @@ export default function QrBarcodeGeneratorPage() {
             QR &amp; Barcode Studio
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Generate customizable QR codes &amp; 1D barcodes, or scan from camera and image files
+            Generate customizable QR codes &amp; 1D barcodes, or scan from
+            camera and image files
           </p>
         </div>
       </div>
@@ -323,9 +346,24 @@ export default function QrBarcodeGeneratorPage() {
       >
         {(
           [
-            { id: 'qr', label: 'QR Generator', mobileLabel: 'QR Code', icon: QrCode },
-            { id: 'barcode', label: 'Barcode Generator', mobileLabel: 'Barcode', icon: Barcode },
-            { id: 'scan', label: 'Scan QR / Barcode', mobileLabel: 'Scan', icon: ScanLine },
+            {
+              id: "qr",
+              label: "QR Generator",
+              mobileLabel: "QR Code",
+              icon: QrCode,
+            },
+            {
+              id: "barcode",
+              label: "Barcode Generator",
+              mobileLabel: "Barcode",
+              icon: Barcode,
+            },
+            {
+              id: "scan",
+              label: "Scan QR / Barcode",
+              mobileLabel: "Scan",
+              icon: ScanLine,
+            },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -339,8 +377,8 @@ export default function QrBarcodeGeneratorPage() {
               onClick={() => setMode(tab.id)}
               className={`inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80"
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -352,7 +390,7 @@ export default function QrBarcodeGeneratorPage() {
       </div>
 
       {/* TAB 1: QR Code Generator */}
-      {mode === 'qr' && (
+      {mode === "qr" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <section className="lg:col-span-7 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs space-y-5">
             <div className="space-y-2">
@@ -362,10 +400,14 @@ export default function QrBarcodeGeneratorPage() {
               <div className="flex flex-wrap gap-2">
                 {(
                   [
-                    { id: 'text', label: 'URL / Text', icon: LinkIcon },
-                    { id: 'wifi', label: 'Wi-Fi Network', icon: Wifi },
-                    { id: 'payment', label: 'bKash / Nagad Note', icon: Smartphone },
-                    { id: 'vcard', label: 'vCard Contact', icon: Contact },
+                    { id: "text", label: "URL / Text", icon: LinkIcon },
+                    { id: "wifi", label: "Wi-Fi Network", icon: Wifi },
+                    {
+                      id: "payment",
+                      label: "bKash / Nagad Note",
+                      icon: Smartphone,
+                    },
+                    { id: "vcard", label: "vCard Contact", icon: Contact },
                   ] as const
                 ).map((preset) => {
                   const Icon = preset.icon;
@@ -377,8 +419,8 @@ export default function QrBarcodeGeneratorPage() {
                       onClick={() => setQrPreset(preset.id)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                         active
-                          ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent'
-                          : 'border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                          ? "bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent"
+                          : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -389,7 +431,7 @@ export default function QrBarcodeGeneratorPage() {
               </div>
             </div>
 
-            {qrPreset === 'text' && (
+            {qrPreset === "text" && (
               <div className="space-y-2">
                 <label className="block text-sm font-medium text-slate-700 dark:text-zinc-200">
                   URL or Plain Text
@@ -404,7 +446,7 @@ export default function QrBarcodeGeneratorPage() {
               </div>
             )}
 
-            {qrPreset === 'wifi' && (
+            {qrPreset === "wifi" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
@@ -427,7 +469,8 @@ export default function QrBarcodeGeneratorPage() {
                     onChange={(e) =>
                       setWifi({
                         ...wifi,
-                        encryption: e.target.value as WifiQrConfig['encryption'],
+                        encryption: e.target
+                          .value as WifiQrConfig["encryption"],
                       })
                     }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
@@ -437,7 +480,7 @@ export default function QrBarcodeGeneratorPage() {
                     <option value="nopass">None (Open)</option>
                   </select>
                 </div>
-                {wifi.encryption !== 'nopass' && (
+                {wifi.encryption !== "nopass" && (
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
                       Password
@@ -445,7 +488,9 @@ export default function QrBarcodeGeneratorPage() {
                     <input
                       type="text"
                       value={wifi.password}
-                      onChange={(e) => setWifi({ ...wifi, password: e.target.value })}
+                      onChange={(e) =>
+                        setWifi({ ...wifi, password: e.target.value })
+                      }
                       placeholder="Wi-Fi password"
                       className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                     />
@@ -455,7 +500,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="checkbox"
                     checked={wifi.hidden}
-                    onChange={(e) => setWifi({ ...wifi, hidden: e.target.checked })}
+                    onChange={(e) =>
+                      setWifi({ ...wifi, hidden: e.target.checked })
+                    }
                     className="w-3.5 h-3.5 accent-emerald-600"
                   />
                   <span>Hidden SSID</span>
@@ -463,7 +510,7 @@ export default function QrBarcodeGeneratorPage() {
               </div>
             )}
 
-            {qrPreset === 'payment' && (
+            {qrPreset === "payment" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
@@ -474,7 +521,7 @@ export default function QrBarcodeGeneratorPage() {
                     onChange={(e) =>
                       setPayment({
                         ...payment,
-                        provider: e.target.value as PaymentQrConfig['provider'],
+                        provider: e.target.value as PaymentQrConfig["provider"],
                       })
                     }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
@@ -506,7 +553,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="text"
                     value={payment.amount}
-                    onChange={(e) => setPayment({ ...payment, amount: e.target.value })}
+                    onChange={(e) =>
+                      setPayment({ ...payment, amount: e.target.value })
+                    }
                     placeholder="e.g. 1500"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                   />
@@ -518,7 +567,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="text"
                     value={payment.reference}
-                    onChange={(e) => setPayment({ ...payment, reference: e.target.value })}
+                    onChange={(e) =>
+                      setPayment({ ...payment, reference: e.target.value })
+                    }
                     placeholder="Invoice or note"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                   />
@@ -526,7 +577,7 @@ export default function QrBarcodeGeneratorPage() {
               </div>
             )}
 
-            {qrPreset === 'vcard' && (
+            {qrPreset === "vcard" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
@@ -535,7 +586,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="text"
                     value={vcard.fullName}
-                    onChange={(e) => setVcard({ ...vcard, fullName: e.target.value })}
+                    onChange={(e) =>
+                      setVcard({ ...vcard, fullName: e.target.value })
+                    }
                     placeholder="Full Name"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                   />
@@ -547,7 +600,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="tel"
                     value={vcard.phone}
-                    onChange={(e) => setVcard({ ...vcard, phone: e.target.value })}
+                    onChange={(e) =>
+                      setVcard({ ...vcard, phone: e.target.value })
+                    }
                     placeholder="+8801XXXXXXXXX"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                   />
@@ -559,7 +614,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="email"
                     value={vcard.email}
-                    onChange={(e) => setVcard({ ...vcard, email: e.target.value })}
+                    onChange={(e) =>
+                      setVcard({ ...vcard, email: e.target.value })
+                    }
                     placeholder="name@example.com"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                   />
@@ -571,7 +628,9 @@ export default function QrBarcodeGeneratorPage() {
                   <input
                     type="text"
                     value={vcard.organization}
-                    onChange={(e) => setVcard({ ...vcard, organization: e.target.value })}
+                    onChange={(e) =>
+                      setVcard({ ...vcard, organization: e.target.value })
+                    }
                     placeholder="Company / Organization"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-950/70 text-sm"
                   />
@@ -607,15 +666,15 @@ export default function QrBarcodeGeneratorPage() {
                   Error Correction Level
                 </label>
                 <div className="inline-flex rounded-xl border border-slate-200 dark:border-zinc-800 p-0.5 bg-slate-50 dark:bg-zinc-950/60">
-                  {(['L', 'M', 'Q', 'H'] as const).map((lvl) => (
+                  {(["L", "M", "Q", "H"] as const).map((lvl) => (
                     <button
                       key={lvl}
                       type="button"
                       onClick={() => setQrEcc(lvl)}
                       className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                         qrEcc === lvl
-                          ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs'
-                          : 'text-slate-500 dark:text-zinc-400'
+                          ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs"
+                          : "text-slate-500 dark:text-zinc-400"
                       }`}
                     >
                       {lvl}
@@ -654,15 +713,20 @@ export default function QrBarcodeGeneratorPage() {
               </span>
             </div>
 
-            <div className="w-full min-h-[280px] rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-6 flex items-center justify-center overflow-hidden">
+            <div className="w-full min-h-70 rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-6 flex items-center justify-center overflow-hidden">
               {!qrPayload ? (
                 <p className="text-xs text-slate-400 dark:text-zinc-500 text-center">
                   Enter content on the left to preview your QR code.
                 </p>
               ) : qrError ? (
-                <p className="text-xs text-rose-600 dark:text-rose-400 text-center">{qrError}</p>
+                <p className="text-xs text-rose-600 dark:text-rose-400 text-center">
+                  {qrError}
+                </p>
               ) : (
-                <canvas ref={qrCanvasRef} className="max-w-full h-auto rounded-lg shadow-xs" />
+                <canvas
+                  ref={qrCanvasRef}
+                  className="max-w-full h-auto rounded-lg shadow-xs"
+                />
               )}
             </div>
 
@@ -698,7 +762,7 @@ export default function QrBarcodeGeneratorPage() {
       )}
 
       {/* TAB 2: Barcode Generator */}
-      {mode === 'barcode' && (
+      {mode === "barcode" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <section className="lg:col-span-7 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs space-y-5">
             <div className="space-y-2">
@@ -706,15 +770,15 @@ export default function QrBarcodeGeneratorPage() {
                 Barcode Format
               </div>
               <div className="flex flex-wrap gap-2">
-                {(['CODE128', 'EAN13', 'UPC', 'CODE39'] as const).map((fmt) => (
+                {(["CODE128", "EAN13", "UPC", "CODE39"] as const).map((fmt) => (
                   <button
                     key={fmt}
                     type="button"
                     onClick={() => handleFormatChange(fmt)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                       barcodeFormat === fmt
-                        ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent'
-                        : 'border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                        ? "bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent"
+                        : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
                     }`}
                   >
                     {fmt}
@@ -824,15 +888,20 @@ export default function QrBarcodeGeneratorPage() {
               </span>
             </div>
 
-            <div className="w-full min-h-[240px] rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-5 flex items-center justify-center overflow-x-auto">
+            <div className="w-full min-h-60 rounded-2xl border border-slate-200/70 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-5 flex items-center justify-center overflow-x-auto">
               {effectiveBarcodeError ? (
                 <p className="text-xs text-rose-600 dark:text-rose-400 text-center">
                   {effectiveBarcodeError}
                 </p>
               ) : (
-                <svg ref={barcodeSvgRef} className="max-w-full h-auto rounded-lg" />
+                <svg
+                  ref={barcodeSvgRef}
+                  className="max-w-full h-auto rounded-lg"
+                />
               )}
-              {effectiveBarcodeError && <svg ref={barcodeSvgRef} className="hidden" />}
+              {effectiveBarcodeError && (
+                <svg ref={barcodeSvgRef} className="hidden" />
+              )}
             </div>
 
             <div className="w-full grid grid-cols-2 gap-2.5">
@@ -861,7 +930,7 @@ export default function QrBarcodeGeneratorPage() {
       )}
 
       {/* TAB 3: QR & Barcode Scanner */}
-      {mode === 'scan' && (
+      {mode === "scan" && (
         <CodeScannerPanel onUseInGenerator={handleUseScannedInGenerator} />
       )}
     </div>
