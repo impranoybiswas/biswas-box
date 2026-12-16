@@ -445,7 +445,7 @@ export function CodeScannerPanel({ onUseInGenerator }: CodeScannerPanelProps) {
               className="h-11 w-full"
             >
               <ImageUp className="w-4 h-4 shrink-0" />
-              <span>Image from File</span>
+              <span>Choose Image</span>
             </ToolButton>
           </div>
 

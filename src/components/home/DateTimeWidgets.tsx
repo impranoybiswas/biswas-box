@@ -1,6 +1,5 @@
 "use client";
 
-import { Calendar } from "lucide-react";
 import { getWestBengalBengaliDate } from "@/utils/bengaliCalendar";
 import { useLiveClockMs } from "@/hooks/useClientStorage";
 
@@ -22,10 +21,6 @@ export function DateTimeWidgets() {
 
   return (
     <section className="py-2 sm:py-4 text-center select-none">
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-        <Calendar className="w-3 h-3" />
-        <span>আজকের বাংলা তারিখ</span>
-      </div>
 
       <h1 className="mt-2.5 text-3xl sm:text-4xl font-bold text-slate-900 dark:text-zinc-50">
         {bengali.formattedBangla} বাংলা
@@ -34,7 +29,9 @@ export function DateTimeWidgets() {
       <p className="mt-1.5 text-xs sm:text-sm font-medium text-slate-500 dark:text-zinc-400">
         {bengali.weekdayBangla}
         <span className="mx-2 text-slate-300 dark:text-zinc-700">•</span>
-        {bengali.seasonBangla}কাল ({bengali.seasonEnglish})
+        {bengali.seasonBangla}কাল
+        <span className="mx-2 text-slate-300 dark:text-zinc-700">•</span>
+        {bengali.seasonEnglish}
       </p>
     </section>
   );

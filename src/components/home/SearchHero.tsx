@@ -70,8 +70,7 @@ const NEWTAB_STORAGE_KEY = "biswas-box-search-newtab";
 
 export function SearchHero() {
   const [query, setQuery] = useState("");
-  const { defaultSearchEngine, setDefaultSearchEngine, isSynced } =
-    useUserPreferences();
+  const { defaultSearchEngine, setDefaultSearchEngine } = useUserPreferences();
   const [openInNewTab, setOpenInNewTab] = useLocalStorageState<boolean>(
     NEWTAB_STORAGE_KEY,
     false,
@@ -141,60 +140,7 @@ export function SearchHero() {
 
   return (
     <section className="py-1 space-y-4">
-      {/* Engine Selector Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="tablist"
-          aria-label="Search Engines"
-        >
-          {SEARCH_ENGINES.map((engine) => {
-            const Icon = engine.icon;
-            const isSelected = engine.id === activeEngine.id;
-            return (
-              <button
-                key={engine.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => handleEngineChange(engine.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                  isSelected
-                    ? "bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm scale-[1.02]"
-                    : "bg-white/75 dark:bg-zinc-900/70 text-slate-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-zinc-100"
-                }`}
-              >
-                <Icon
-                  className={`w-3.5 h-3.5 ${
-                    isSelected ? "text-current" : engine.accentClass
-                  }`}
-                />
-                <span>{engine.name}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-3">
-          {isSynced && (
-            <span className="hidden sm:inline-block text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
-              Synced default
-            </span>
-          )}
-          <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 cursor-pointer select-none hover:text-slate-800 dark:hover:text-zinc-200 transition">
-            <input
-              type="checkbox"
-              checked={openInNewTab}
-              onChange={handleToggleNewTab}
-              className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
-            />
-            <span className="inline-flex items-center gap-1">
-              New tab
-              <ExternalLink className="w-3 h-3" />
-            </span>
-          </label>
-        </div>
-      </div>
+  
 
       {/* Floating Borderless Search Pill */}
       <form
@@ -241,6 +187,56 @@ export function SearchHero() {
           </button>
         </div>
       </form>
+
+      {/* Engine Selector Pills */}
+
+      <div className="flex flex-wrap flex-col items-center justify-between gap-3">
+        <div
+          className="flex flex-wrap gap-1.5 justify-center items-center"
+          role="tablist"
+          aria-label="Search Engines"
+        >
+          {SEARCH_ENGINES.map((engine) => {
+            const Icon = engine.icon;
+            const isSelected = engine.id === activeEngine.id;
+            return (
+              <button
+                key={engine.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => handleEngineChange(engine.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                  isSelected
+                    ? "bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm scale-[1.02]"
+                    : "bg-white/75 dark:bg-zinc-900/70 text-slate-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-zinc-100"
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    isSelected ? "text-current" : engine.accentClass
+                  }`}
+                />
+                <span>{engine.name}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 cursor-pointer select-none hover:text-slate-800 dark:hover:text-zinc-200 transition">
+            <input
+              type="checkbox"
+              checked={openInNewTab}
+              onChange={handleToggleNewTab}
+              className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+            />
+            <span className="inline-flex items-center gap-1">
+              New tab
+              <ExternalLink className="w-3 h-3" />
+            </span>
+          </label>
+        </div>
+      </div>
     </section>
   );
 }
