@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Cloud, Lock } from 'lucide-react';
 import { signIn, useSession } from '@/lib/auth-client';
 import { DateTimeWidgets } from '@/components/home/DateTimeWidgets';
+import { NewsTicker } from '@/components/NewsTicker';
 import { SearchHero } from '@/components/home/SearchHero';
 import { QuickScratchpad } from '@/components/home/QuickScratchpad';
 
@@ -21,9 +22,12 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6 sm:space-y-7">
       {/* Borderless Bengali Date Header */}
       <DateTimeWidgets />
+
+      {/* Live Bangladeshi News Ticker */}
+      <NewsTicker />
 
       {/* Borderless Multi-Engine Search Box */}
       <SearchHero />

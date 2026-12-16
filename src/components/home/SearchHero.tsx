@@ -122,7 +122,7 @@ export function SearchHero() {
     setOpenInNewTab((prev) => !prev);
   };
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.SubmitEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) {

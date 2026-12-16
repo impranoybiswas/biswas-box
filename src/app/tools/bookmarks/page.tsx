@@ -295,7 +295,7 @@ export default function BookmarksPage() {
     setIsFormOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.SubmitEvent) => {
     e.preventDefault();
     const cleanTitle = titleInput.trim();
     const cleanUrl = normalizeUrl(urlInput);
