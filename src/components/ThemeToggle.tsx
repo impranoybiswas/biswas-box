@@ -28,8 +28,8 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
       onClick={toggleTheme}
       title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
       aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-      className={`flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition cursor-pointer ${
-        compact ? 'justify-center px-2' : 'w-full justify-between'
+      className={`flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80 shadow-2xs transition cursor-pointer ${
+        compact ? 'h-9 w-9 justify-center p-0' : 'w-full justify-between px-3 py-2'
       }`}
     >
       <span className="flex items-center gap-2">

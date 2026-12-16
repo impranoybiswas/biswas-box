@@ -12,6 +12,7 @@ import {
   Code2,
   Percent,
   GraduationCap,
+  Boxes,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -124,5 +125,13 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/cgpa-calculator',
     description: 'NU Honours, BD university GPA & target planner',
     icon: GraduationCap,
+  },
+  {
+    id: 'geometry-lab',
+    label: 'Geometry Lab',
+    shortLabel: 'Geometry',
+    href: '/tools/geometry-lab',
+    description: 'Interactive 2D/3D shapes, formulas & canvas',
+    icon: Boxes,
   },
 ];

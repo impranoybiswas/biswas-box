@@ -7,14 +7,16 @@ import {
   Box,
   ChevronLeft,
   ChevronRight,
+  Code2,
+  ExternalLink,
   Menu,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { NAV_ITEMS } from '@/lib/navigation';
 import { useLocalStorageState } from '@/hooks/useClientStorage';
 import { ThemeToggle } from './ThemeToggle';
 import { AuthMenu } from './AuthMenu';
+import { ToolSearchButton } from './ToolSearchButton';
 
 const SIDEBAR_STORAGE_KEY = 'biswas-box-sidebar-collapsed';
 
@@ -143,26 +145,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        {/* Sidebar Footer */}
-        <div className="p-3 border-t border-slate-200/70 dark:border-zinc-800/70 space-y-2.5">
-          {!collapsed && (
-            <div className="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-zinc-800/50 border border-slate-200/60 dark:border-zinc-800 text-[11px] text-slate-500 dark:text-zinc-400 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                Quick search
-              </span>
-              <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 font-mono text-[10px] text-slate-600 dark:text-zinc-300">
-                Ctrl+K
-              </kbd>
+        {/* Sidebar Footer — About Developer */}
+        <div className="p-3 border-t border-slate-200/70 dark:border-zinc-800/70">
+          <a
+            href="https://impranoybiswas.vercel.app/en"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="About Developer — Pranoy Biswas Bappa"
+            aria-label="About Developer — Pranoy Biswas Bappa"
+            className={`group flex items-center rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 hover:border-emerald-400/70 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/30 transition-all duration-200 ${
+              collapsed ? 'h-10 w-full justify-center px-0' : 'justify-between gap-2.5 px-3 py-2.5'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Code2 className="h-4 w-4" />
+              </div>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition">
+                    About Developer
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                    Pranoy Biswas Bappa
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-          <ThemeToggle compact={collapsed} />
+            {!collapsed && (
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition" />
+            )}
+          </a>
         </div>
       </aside>
 
-      {/* Mobile Top Header */}
-      <header className="md:hidden sticky top-0 z-30 h-15 px-3.5 flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md">
-        <div className="flex items-center gap-2">
+      {/* Mobile Top Header (Logo Only + Clean Right Action Cluster) */}
+      <header className="md:hidden sticky top-0 z-30 h-15 px-3.5 flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
@@ -173,17 +192,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="w-4 h-4" />
           </button>
 
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs">
-              <Box className="w-4 h-4" />
-            </div>
-            <span className="font-semibold text-sm tracking-tight leading-none">
-              Biswas Box
-            </span>
+          <Link
+            href="/"
+            aria-label="Biswas Box Home"
+            title="Biswas Box"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs active:scale-95 transition"
+          >
+            <Box className="w-4.5 h-4.5" />
           </Link>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2 shrink-0">
+          <ToolSearchButton compact />
           <ThemeToggle compact />
           <AuthMenu compact />
         </div>
@@ -270,7 +290,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="pt-3 border-t border-slate-200/80 dark:border-zinc-800/80">
-            <ThemeToggle />
+            <a
+              href="https://impranoybiswas.vercel.app/en"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileDrawerOpen(false)}
+              className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 px-3 py-2.5 hover:border-emerald-400/70 transition"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <Code2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-800 dark:text-zinc-100 truncate">
+                    About Developer
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                    Pranoy Biswas Bappa
+                  </div>
+                </div>
+              </div>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            </a>
           </div>
         </aside>
       </div>
@@ -287,7 +328,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <ToolSearchButton />
+            <ThemeToggle compact />
             <AuthMenu />
           </div>
         </header>

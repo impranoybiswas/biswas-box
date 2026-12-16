@@ -1,6 +1,12 @@
-'use client';
+"use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Check,
   Cloud,
@@ -9,22 +15,22 @@ import {
   Loader2,
   RefreshCw,
   StickyNote,
-} from 'lucide-react';
+} from "lucide-react";
 
-type SyncStatus = 'idle' | 'saving' | 'saved' | 'refreshed' | 'error';
+type SyncStatus = "idle" | "saving" | "saved" | "refreshed" | "error";
 
 function formatSyncTime(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 export function QuickScratchpad() {
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -33,9 +39,12 @@ export function QuickScratchpad() {
   const hasLoadedRef = useRef(false);
 
   const fetchScratchpadFromServer = useCallback(async () => {
-    const res = await fetch('/api/scratchpad', { cache: 'no-store' });
-    if (!res.ok) throw new Error('Failed to load scratchpad.');
-    return (await res.json()) as { content?: string; updatedAt?: string | null };
+    const res = await fetch("/api/scratchpad", { cache: "no-store" });
+    if (!res.ok) throw new Error("Failed to load scratchpad.");
+    return (await res.json()) as {
+      content?: string;
+      updatedAt?: string | null;
+    };
   }, []);
 
   useEffect(() => {
@@ -44,14 +53,14 @@ export function QuickScratchpad() {
     fetchScratchpadFromServer()
       .then((data) => {
         if (!cancelled) {
-          setNote(typeof data.content === 'string' ? data.content : '');
+          setNote(typeof data.content === "string" ? data.content : "");
           setLastUpdatedAt(data.updatedAt ?? null);
           hasLoadedRef.current = true;
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setSyncStatus('error');
+          setSyncStatus("error");
         }
       })
       .finally(() => {
@@ -69,26 +78,26 @@ export function QuickScratchpad() {
     if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     statusTimerRef.current = setTimeout(() => {
       setSyncStatus((prev) =>
-        prev === 'saved' || prev === 'refreshed' ? 'idle' : prev
+        prev === "saved" || prev === "refreshed" ? "idle" : prev,
       );
     }, 2500);
   };
 
   const persistNote = async (content: string) => {
-    setSyncStatus('saving');
+    setSyncStatus("saving");
     try {
-      const res = await fetch('/api/scratchpad', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/scratchpad", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content }),
       });
-      if (!res.ok) throw new Error('Save failed');
+      if (!res.ok) throw new Error("Save failed");
       const data = (await res.json()) as { updatedAt?: string | null };
       setLastUpdatedAt(data.updatedAt ?? new Date().toISOString());
-      setSyncStatus('saved');
+      setSyncStatus("saved");
       scheduleStatusReset();
     } catch {
-      setSyncStatus('error');
+      setSyncStatus("error");
     }
   };
 
@@ -102,13 +111,13 @@ export function QuickScratchpad() {
     setIsRefreshing(true);
     try {
       const data = await fetchScratchpadFromServer();
-      setNote(typeof data.content === 'string' ? data.content : '');
+      setNote(typeof data.content === "string" ? data.content : "");
       setLastUpdatedAt(data.updatedAt ?? null);
       hasLoadedRef.current = true;
-      setSyncStatus('refreshed');
+      setSyncStatus("refreshed");
       scheduleStatusReset();
     } catch {
-      setSyncStatus('error');
+      setSyncStatus("error");
     } finally {
       setIsRefreshing(false);
     }
@@ -118,7 +127,7 @@ export function QuickScratchpad() {
     setNote(value);
     if (!hasLoadedRef.current) return;
 
-    setSyncStatus('saving');
+    setSyncStatus("saving");
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       void persistNote(value);
@@ -137,7 +146,7 @@ export function QuickScratchpad() {
   };
 
   const handleClear = () => {
-    handleChange('');
+    handleChange("");
   };
 
   const stats = useMemo(() => {
@@ -148,7 +157,7 @@ export function QuickScratchpad() {
 
   const syncedTimeLabel = useMemo(
     () => formatSyncTime(lastUpdatedAt),
-    [lastUpdatedAt]
+    [lastUpdatedAt],
   );
 
   return (
@@ -163,27 +172,36 @@ export function QuickScratchpad() {
             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-zinc-100 leading-tight">
               Quick Scratchpad
             </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-              Cloud note synced with Google Sheets
-            </p>
+
+            <div className="flex items-center gap-2 tabular-nums text-xs text-slate-500 dark:text-zinc-400">
+              {isLoading ? (
+                <span>Loading note...</span>
+              ) : (
+                <>
+                  <span>{stats.chars} chars</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{stats.words} words</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Action Toolbar */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {syncStatus === 'saving' && (
+          {syncStatus === "saving" && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
               <Loader2 className="w-3 h-3 animate-spin" />
               <span>Saving...</span>
             </span>
           )}
-          {(syncStatus === 'saved' || syncStatus === 'refreshed') && (
+          {(syncStatus === "saved" || syncStatus === "refreshed") && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
               <Cloud className="w-3 h-3" />
-              <span>{syncStatus === 'refreshed' ? 'Refreshed' : 'Saved'}</span>
+              <span>{syncStatus === "refreshed" ? "Refreshed" : "Saved"}</span>
             </span>
           )}
-          {syncStatus === 'error' && (
+          {syncStatus === "error" && (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 rounded-lg">
               Sync error
             </span>
@@ -198,10 +216,10 @@ export function QuickScratchpad() {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/60 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:border-emerald-300 hover:bg-emerald-50/70 hover:text-emerald-700 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300 disabled:opacity-45 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed"
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-600 dark:text-emerald-400' : ''}`}
+              className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-emerald-600 dark:text-emerald-400" : ""}`}
             />
             <span className="hidden sm:inline">
-              {isRefreshing ? 'Refreshing...' : 'Refresh'}
+              {isRefreshing ? "Refreshing..." : "Refresh"}
             </span>
           </button>
 
@@ -216,7 +234,9 @@ export function QuickScratchpad() {
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  Copied
+                </span>
               </>
             ) : (
               <>
@@ -254,7 +274,7 @@ export function QuickScratchpad() {
       )}
 
       {/* Footer Meta Bar */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+      <div className="mt-2.5 hidden flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
         <div className="flex items-center gap-2 tabular-nums">
           {isLoading ? (
             <span>Loading note...</span>

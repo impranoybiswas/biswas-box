@@ -22,12 +22,12 @@ export function DateTimeWidgets() {
 
   return (
     <section className="py-2 sm:py-4 text-center select-none">
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-700 dark:text-emerald-300">
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
         <Calendar className="w-3 h-3" />
         <span>আজকের বাংলা তারিখ</span>
       </div>
 
-      <h1 className="mt-2.5 text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">
+      <h1 className="mt-2.5 text-3xl sm:text-4xl font-bold text-slate-900 dark:text-zinc-50">
         {bengali.formattedBangla} বাংলা
       </h1>
 
