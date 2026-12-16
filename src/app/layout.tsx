@@ -1,3 +1,4 @@
+import React, { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { Poppins, Noto_Sans_Bengali } from 'next/font/google';
 import './globals.css';
@@ -65,7 +66,9 @@ export default function RootLayout({
         className="min-h-full bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-200"
         suppressHydrationWarning
       >
-        <AppShell>{children}</AppShell>
+        <Suspense fallback={<div className="min-h-screen bg-slate-50 dark:bg-zinc-950" />}>
+          <AppShell>{children}</AppShell>
+        </Suspense>
       </body>
     </html>
   );

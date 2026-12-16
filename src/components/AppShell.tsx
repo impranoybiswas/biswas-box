@@ -42,6 +42,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [mobileDrawerOpen]);
 
+  // Public no-login share viewer routes use their own lightweight full-width shell
+  if (pathname?.startsWith('/share/')) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
+        {children}
+      </div>
+    );
+  }
+
   const handleToggleCollapse = () => {
     setCollapsed((prev) => !prev);
   };
@@ -58,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside
         className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen border-r border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-900/75 backdrop-blur-md transition-all duration-200 z-30 ${
-          collapsed ? 'w-[76px]' : 'w-64'
+          collapsed ? 'w-19' : 'w-64'
         }`}
       >
         {/* Brand Header */}
@@ -69,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               collapsed ? 'justify-center w-full' : ''
             }`}
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
               <Box className="w-5 h-5" />
             </div>
             {!collapsed && (
@@ -121,7 +130,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 <Icon
-                  className={`w-[18px] h-[18px] shrink-0 transition-colors ${
+                  className={`w-4.5 h-4.5 shrink-0 transition-colors ${
                     active
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : 'text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-200'
@@ -196,7 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/"
             aria-label="Biswas Box Home"
             title="Biswas Box"
-            className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs active:scale-95 transition"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white shadow-xs active:scale-95 transition"
           >
             <Box className="w-4.5 h-4.5" />
           </Link>
@@ -228,7 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div className="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-zinc-800/80">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs">
                 <Box className="w-4.5 h-4.5" />
               </div>
               <div>

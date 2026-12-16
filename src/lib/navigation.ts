@@ -14,6 +14,7 @@ import {
   GraduationCap,
   Boxes,
   Files,
+  CloudUpload,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -120,6 +121,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/qr-barcode-generator',
     description: 'QR (Wi-Fi, bKash, vCard) & 1D Barcode generator',
     icon: QrCode,
+    category: 'Document & Media',
+  },
+  {
+    id: 'telegram-share',
+    label: 'Cloud Share',
+    shortLabel: 'Cloud Share',
+    href: '/tools/telegram-share',
+    description: 'Telegram cloud file upload, instant preview & share links',
+    icon: CloudUpload,
     category: 'Document & Media',
   },
 

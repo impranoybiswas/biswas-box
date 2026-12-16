@@ -8,7 +8,8 @@ export type SheetTabName =
   | 'speed_dials'
   | 'scratchpads'
   | 'user_preferences'
-  | 'bdt_history';
+  | 'bdt_history'
+  | 'shared_files';
 
 export const SHEET_SCHEMAS: Record<SheetTabName, string[]> = {
   users: ['id', 'name', 'email', 'image', 'emailVerified', 'createdAt', 'updatedAt'],
@@ -49,6 +50,18 @@ export const SHEET_SCHEMAS: Record<SheetTabName, string[]> = {
     'formattedNumber',
     'englishWords',
     'banglaWords',
+    'createdAt',
+  ],
+  shared_files: [
+    'shareId',
+    'userId',
+    'uploaderName',
+    'fileName',
+    'mimeType',
+    'fileSize',
+    'telegramFileId',
+    'telegramMessageId',
+    'downloadCount',
     'createdAt',
   ],
 };
@@ -245,7 +258,7 @@ export function serializeCellValue(value: unknown): string {
 }
 
 const BOOLEAN_FIELDS = new Set(['emailVerified']);
-const NUMERIC_FIELDS = new Set(['order']);
+const NUMERIC_FIELDS = new Set(['order', 'fileSize', 'downloadCount']);
 
 export function deserializeCellValue(field: string, raw: unknown): unknown {
   if (raw === undefined || raw === null || raw === '') {
