@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Cloud, Lock } from 'lucide-react';
 import { signIn, useSession } from '@/lib/auth-client';
 import { DateTimeWidgets } from '@/components/home/DateTimeWidgets';
+import { TodayObservance } from '@/components/TodayObservance';
 import { NewsTicker } from '@/components/NewsTicker';
 import { SearchHero } from '@/components/home/SearchHero';
 import { QuickScratchpad } from '@/components/home/QuickScratchpad';
@@ -22,9 +23,12 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6 sm:space-y-7">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-5 sm:space-y-6">
       {/* Borderless Bengali Date Header */}
       <DateTimeWidgets />
+
+      {/* Today's Observance / Special Day Badge */}
+      <TodayObservance />
 
       {/* Live Bangladeshi News Ticker */}
       <NewsTicker />
@@ -34,7 +38,7 @@ export default function HomePage() {
 
       {/* Auth-Gated Cloud Quick Scratchpad */}
       {isPending ? (
-        <div className="h-52 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 animate-pulse" />
+        <div className="h-40 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 animate-pulse" />
       ) : session?.user ? (
         <QuickScratchpad />
       ) : (

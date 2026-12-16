@@ -9,12 +9,13 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Gauge,
+  Image as ImageIcon,
+  Layers,
   Lock,
   Maximize2,
   RefreshCw,
   RotateCcw,
   RotateCw,
-  ShieldCheck,
   SlidersHorizontal,
   Unlock,
   Upload,
@@ -35,11 +36,13 @@ import {
   renderTransformedCanvas,
 } from '@/utils/imageProcessor';
 import { InteractiveCropper } from '@/components/image-tools/InteractiveCropper';
+import { BatchImageEditor } from '@/components/image-tools/BatchImageEditor';
 import {
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
 
+type StudioMode = 'single' | 'batch';
 type StudioTab = 'resize' | 'compress' | 'crop' | 'convert';
 
 interface LoadedImageSource {
@@ -83,6 +86,8 @@ const CROP_ASPECT_PRESETS: Array<{ label: string; value: number | null }> = [
 const BG_COLOR_SWATCHES = ['#ffffff', '#f8fafc', '#e2e8f0', '#000000'] as const;
 
 export default function ImageToolsStudioPage() {
+  const [studioMode, setStudioMode] = useState<StudioMode>('single');
+  const [pendingBatchFiles, setPendingBatchFiles] = useState<File[]>([]);
   const [source, setSource] = useState<LoadedImageSource | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTab>('resize');
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -241,8 +246,21 @@ export default function ImageToolsStudioPage() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDraggingOver(false);
+    const dropped = Array.from(e.dataTransfer.files ?? []).filter((f) =>
+      f.type.startsWith('image/')
+    );
+    if (dropped.length > 1) {
+      setPendingBatchFiles(dropped);
+      setStudioMode('batch');
+      return;
+    }
     const file = e.dataTransfer.files?.[0];
     if (file) void handleFileSelect(file);
+  };
+
+  const handleOpenInSingleFromBatch = (file: File) => {
+    setStudioMode('single');
+    void handleFileSelect(file);
   };
 
   const handleWidthChange = (raw: string) => {
@@ -435,36 +453,82 @@ export default function ImageToolsStudioPage() {
     <ToolPageContainer>
       <ToolPageHeader
         title="All-in-One Image Tools Studio"
-        description="100% client-side HTML5 Canvas editor — resize, target-KB compress, crop, rotate & convert"
-        actions={
-          <div className="inline-flex h-10 items-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Zero Server Uploads · Private</span>
-          </div>
-        }
+        description="100% client-side HTML5 Canvas editor — single precision edits & fast multi-image batch processing"
       />
 
-      {/* Hidden File Input */}
+      {/* Mode Switcher Bar */}
+      <nav
+        aria-label="Image Studio Modes"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs max-w-md"
+      >
+        {(
+          [
+            { id: 'single', label: 'Single Image', icon: ImageIcon },
+            { id: 'batch', label: 'Batch Edit', icon: Layers },
+          ] as const
+        ).map((mode) => {
+          const Icon = mode.icon;
+          const active = studioMode === mode.id;
+          return (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => setStudioMode(mode.id)}
+              className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100/80 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{mode.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Hidden File Input (Supports multi-select to auto-switch into Batch Edit) */}
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         accept={ACCEPTED_MIME_HINT}
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          const files = Array.from(e.target.files ?? []);
+          if (files.length > 1) {
+            const validImages = files.filter((f) => f.type.startsWith('image/'));
+            if (validImages.length > 1) {
+              setPendingBatchFiles(validImages);
+              setStudioMode('batch');
+              e.target.value = '';
+              return;
+            }
+          }
+          const file = files[0];
           if (file) void handleFileSelect(file);
           e.target.value = '';
         }}
         className="hidden"
       />
 
-      {loadError && (
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-xs sm:text-sm text-rose-700 dark:text-rose-300">
-          {loadError}
-        </div>
-      )}
+      <div className={studioMode === 'batch' ? 'block' : 'hidden'}>
+        <BatchImageEditor
+          initialFiles={pendingBatchFiles}
+          onConsumeInitialFiles={() => setPendingBatchFiles([])}
+          onEditSingleFile={handleOpenInSingleFromBatch}
+        />
+      </div>
 
-      {/* Upload Dropzone (Initial Empty State) */}
-      {!source ? (
+      {studioMode === 'single' && (
+        <>
+          {loadError && (
+            <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-xs sm:text-sm text-rose-700 dark:text-rose-300">
+              {loadError}
+            </div>
+          )}
+
+          {/* Upload Dropzone (Initial Empty State) */}
+          {!source ? (
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -492,15 +556,15 @@ export default function ImageToolsStudioPage() {
           </div>
           <div className="space-y-1.5 max-w-md">
             <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              Drop your image here, or click to browse
+              Drop your image(s) here, or click to browse
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              Supports JPG, PNG, WebP, BMP, and GIF. Ideal for Teletalk 300×300 photos, 300×80 signatures, and instant KB compression.
+              Supports JPG, PNG, WebP, BMP, and GIF. Select 1 image for precision editing or multiple images to automatically launch Batch Edit.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-medium shadow-xs">
             <FileImage className="w-4 h-4" />
-            <span>Choose Image</span>
+            <span>Choose Image(s)</span>
           </span>
         </div>
       ) : (
@@ -1256,6 +1320,8 @@ export default function ImageToolsStudioPage() {
             )}
           </div>
         </div>
+      )}
+        </>
       )}
     </ToolPageContainer>
   );

@@ -151,13 +151,30 @@ export function renderTransformedCanvas(
   return canvas;
 }
 
+function clampUnit(value: number): number {
+  if (!Number.isFinite(value)) return 0.5;
+  return Math.max(0, Math.min(1, value));
+}
+
+export function clampNormalizedCrop(crop: NormalizedCropRect): NormalizedCropRect {
+  const x = clampUnit(crop.x);
+  const y = clampUnit(crop.y);
+  const width = Math.max(0.02, Math.min(1 - x, crop.width));
+  const height = Math.max(0.02, Math.min(1 - y, crop.height));
+  return { x, y, width, height };
+}
+
 /**
- * Computes a centered crop box that matches targetAspect (width / height) inside an image.
+ * Computes an anchored crop box that matches targetAspect (width / height) inside an image.
+ * anchorX: 0 = left, 0.5 = center, 1 = right
+ * anchorY: 0 = top, 0.5 = middle, 1 = bottom
  */
-export function computeCenteredAspectCrop(
+export function computeAnchoredAspectCrop(
   imageWidth: number,
   imageHeight: number,
-  targetAspect: number
+  targetAspect: number,
+  anchorX = 0.5,
+  anchorY = 0.5
 ): NormalizedCropRect {
   if (imageWidth <= 0 || imageHeight <= 0 || targetAspect <= 0) {
     return { ...FULL_CROP_RECT };
@@ -167,25 +184,39 @@ export function computeCenteredAspectCrop(
     return { ...FULL_CROP_RECT };
   }
 
+  const ax = clampUnit(anchorX);
+  const ay = clampUnit(anchorY);
+
   if (currentAspect > targetAspect) {
-    // Source is wider than target -> narrow width
+    // Source is wider than target -> narrow width, position horizontally via anchorX
     const normW = (imageHeight * targetAspect) / imageWidth;
     return {
-      x: (1 - normW) / 2,
+      x: (1 - normW) * ax,
       y: 0,
       width: normW,
       height: 1,
     };
   }
 
-  // Source is taller than target -> shorten height
+  // Source is taller than target -> shorten height, position vertically via anchorY
   const normH = imageWidth / (imageHeight * targetAspect);
   return {
     x: 0,
-    y: (1 - normH) / 2,
+    y: (1 - normH) * ay,
     width: 1,
     height: normH,
   };
+}
+
+/**
+ * Computes a centered crop box that matches targetAspect (width / height) inside an image.
+ */
+export function computeCenteredAspectCrop(
+  imageWidth: number,
+  imageHeight: number,
+  targetAspect: number
+): NormalizedCropRect {
+  return computeAnchoredAspectCrop(imageWidth, imageHeight, targetAspect, 0.5, 0.5);
 }
 
 /**
@@ -321,7 +352,8 @@ export function buildDownloadFilename(
   originalName: string,
   width: number,
   height: number,
-  format: ImageOutputFormat
+  format: ImageOutputFormat,
+  customSuffix?: string
 ): string {
   const dotIdx = originalName.lastIndexOf('.');
   const base = (dotIdx > 0 ? originalName.slice(0, dotIdx) : originalName)
@@ -330,5 +362,254 @@ export function buildDownloadFilename(
     .replace(/^-+|-+$/g, '');
   const safeBase = base || 'image';
   const ext = FORMAT_META[format].ext;
+  const trimmedSuffix = customSuffix?.trim().replace(/[^a-zA-Z0-9_-]+/g, '-');
+  if (trimmedSuffix) {
+    return `${safeBase}-${trimmedSuffix}.${ext}`;
+  }
   return `${safeBase}-${Math.round(width)}x${Math.round(height)}.${ext}`;
+}
+
+export type BatchCropMode = 'none' | 'aspect-anchor' | 'custom-rect';
+
+export type BatchResizeMode =
+  | 'original'
+  | 'percentage'
+  | 'fit-width'
+  | 'fit-height'
+  | 'max-bounds'
+  | 'exact-crop';
+
+export type BatchFormatOption = 'keep-original' | ImageOutputFormat;
+
+export type BatchCompressionMode = 'quality' | 'target-kb';
+
+export interface BatchEditSettings {
+  resizeMode: BatchResizeMode;
+  scalePercent: number;
+  targetWidth: number;
+  targetHeight: number;
+  preventUpscale: boolean;
+  cropMode: BatchCropMode;
+  cropAspectRatio: number; // used when cropMode === 'aspect-anchor' outside exact-crop
+  cropAnchorX: number; // 0 (left) .. 0.5 (center) .. 1 (right)
+  cropAnchorY: number; // 0 (top) .. 0.5 (middle) .. 1 (bottom)
+  customCrop: NormalizedCropRect;
+  rotationDeg: number; // 0, 90, 180, -90
+  flipH: boolean;
+  flipV: boolean;
+  format: BatchFormatOption;
+  backgroundColor: string;
+  compressionMode: BatchCompressionMode;
+  quality: number; // 1..100
+  targetKb: number;
+  convertPngToJpgForTargetKb: boolean;
+  filenameSuffix: string;
+}
+
+export interface BatchProcessResult {
+  blob: Blob;
+  width: number;
+  height: number;
+  format: ImageOutputFormat;
+  outputName: string;
+  qualityUsed: number; // 1..100
+  targetReached: boolean;
+}
+
+export function resolveBatchOutputFormat(
+  sourceMimeType: string,
+  setting: BatchFormatOption
+): ImageOutputFormat {
+  if (setting === 'keep-original') {
+    return inferOutputFormat(sourceMimeType);
+  }
+  return setting;
+}
+
+export function computeBatchTargetGeometry(
+  transformedW: number,
+  transformedH: number,
+  settings: BatchEditSettings
+): { crop: NormalizedCropRect; width: number; height: number } {
+  const safeW = Math.max(1, transformedW);
+  const safeH = Math.max(1, transformedH);
+
+  // Exact crop resize mode outputs fixed W x H using either anchored aspect crop or user's custom crop frame
+  if (settings.resizeMode === 'exact-crop') {
+    const reqW = Math.max(1, Math.round(settings.targetWidth || safeW));
+    const reqH = Math.max(1, Math.round(settings.targetHeight || safeH));
+    const crop =
+      settings.cropMode === 'custom-rect'
+        ? clampNormalizedCrop(settings.customCrop)
+        : computeAnchoredAspectCrop(
+            safeW,
+            safeH,
+            reqW / reqH,
+            settings.cropAnchorX,
+            settings.cropAnchorY
+          );
+    return {
+      crop,
+      width: reqW,
+      height: reqH,
+    };
+  }
+
+  let crop: NormalizedCropRect = { ...FULL_CROP_RECT };
+  if (settings.cropMode === 'aspect-anchor') {
+    crop = computeAnchoredAspectCrop(
+      safeW,
+      safeH,
+      settings.cropAspectRatio > 0 ? settings.cropAspectRatio : 1,
+      settings.cropAnchorX,
+      settings.cropAnchorY
+    );
+  } else if (settings.cropMode === 'custom-rect') {
+    crop = clampNormalizedCrop(settings.customCrop);
+  }
+
+  const croppedW = Math.max(1, Math.round(crop.width * safeW));
+  const croppedH = Math.max(1, Math.round(crop.height * safeH));
+
+  switch (settings.resizeMode) {
+    case 'original':
+      return {
+        crop,
+        width: croppedW,
+        height: croppedH,
+      };
+
+    case 'percentage': {
+      const pct = Math.max(10, Math.min(300, settings.scalePercent || 100));
+      const effectivePct = settings.preventUpscale ? Math.min(100, pct) : pct;
+      return {
+        crop,
+        width: Math.max(1, Math.round((croppedW * effectivePct) / 100)),
+        height: Math.max(1, Math.round((croppedH * effectivePct) / 100)),
+      };
+    }
+
+    case 'fit-width': {
+      const reqW = Math.max(1, Math.round(settings.targetWidth || croppedW));
+      const w = settings.preventUpscale ? Math.min(croppedW, reqW) : reqW;
+      const h = Math.max(1, Math.round((w * croppedH) / croppedW));
+      return {
+        crop,
+        width: w,
+        height: h,
+      };
+    }
+
+    case 'fit-height': {
+      const reqH = Math.max(1, Math.round(settings.targetHeight || croppedH));
+      const h = settings.preventUpscale ? Math.min(croppedH, reqH) : reqH;
+      const w = Math.max(1, Math.round((h * croppedW) / croppedH));
+      return {
+        crop,
+        width: w,
+        height: h,
+      };
+    }
+
+    case 'max-bounds': {
+      const maxW = Math.max(1, Math.round(settings.targetWidth || croppedW));
+      const maxH = Math.max(1, Math.round(settings.targetHeight || croppedH));
+      const ratio = Math.min(maxW / croppedW, maxH / croppedH);
+      const scale = settings.preventUpscale ? Math.min(1, ratio) : ratio;
+      return {
+        crop,
+        width: Math.max(1, Math.round(croppedW * scale)),
+        height: Math.max(1, Math.round(croppedH * scale)),
+      };
+    }
+  }
+}
+
+/**
+ * Processes a single File cleanly for batch execution and revokes temporary URLs immediately.
+ */
+export async function processBatchImage(
+  file: File,
+  settings: BatchEditSettings
+): Promise<BatchProcessResult> {
+  const loaded = await loadImageFromFile(file);
+  try {
+    let outputFormat = resolveBatchOutputFormat(
+      file.type || 'image/jpeg',
+      settings.format
+    );
+
+    if (
+      settings.compressionMode === 'target-kb' &&
+      outputFormat === 'image/png' &&
+      settings.convertPngToJpgForTargetKb
+    ) {
+      outputFormat = 'image/jpeg';
+    }
+
+    const transformedCanvas = renderTransformedCanvas(loaded.image, {
+      rotationDeg: settings.rotationDeg,
+      flipH: settings.flipH,
+      flipV: settings.flipV,
+      fillBg: outputFormat === 'image/jpeg' ? settings.backgroundColor : undefined,
+    });
+
+    const { crop, width, height } = computeBatchTargetGeometry(
+      transformedCanvas.width,
+      transformedCanvas.height,
+      settings
+    );
+
+    const outputCanvas = renderOutputCanvas(transformedCanvas, {
+      crop,
+      targetWidth: width,
+      targetHeight: height,
+      format: outputFormat,
+      backgroundColor: settings.backgroundColor,
+    });
+
+    const qualityNorm = Math.max(0.01, Math.min(1, (settings.quality || 90) / 100));
+
+    let blob: Blob;
+    let qualityUsed = Math.round(qualityNorm * 100);
+    let targetReached = true;
+
+    if (
+      settings.compressionMode === 'target-kb' &&
+      FORMAT_META[outputFormat].supportsQuality &&
+      settings.targetKb > 0
+    ) {
+      const compressed = await compressCanvasToTargetKb(
+        outputCanvas,
+        outputFormat as 'image/jpeg' | 'image/webp',
+        settings.targetKb
+      );
+      blob = compressed.blob;
+      qualityUsed = Math.round(compressed.quality * 100);
+      targetReached = compressed.targetReached;
+    } else {
+      blob = await canvasToBlob(outputCanvas, outputFormat, qualityNorm);
+      qualityUsed = FORMAT_META[outputFormat].supportsQuality
+        ? Math.round(qualityNorm * 100)
+        : 100;
+    }
+
+    return {
+      blob,
+      width: outputCanvas.width,
+      height: outputCanvas.height,
+      format: outputFormat,
+      outputName: buildDownloadFilename(
+        file.name,
+        outputCanvas.width,
+        outputCanvas.height,
+        outputFormat,
+        settings.filenameSuffix
+      ),
+      qualityUsed,
+      targetReached,
+    };
+  } finally {
+    URL.revokeObjectURL(loaded.objectUrl);
+  }
 }
