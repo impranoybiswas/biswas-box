@@ -13,6 +13,7 @@ import {
   Percent,
   GraduationCap,
   Boxes,
+  Files,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -133,5 +134,13 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/geometry-lab',
     description: 'Interactive 2D/3D shapes, formulas & canvas',
     icon: Boxes,
+  },
+  {
+    id: 'pdf-studio',
+    label: 'PDF Studio',
+    shortLabel: 'PDF Studio',
+    href: '/tools/pdf-studio',
+    description: 'Merge, split, images ⇄ PDF, page numbers & watermark',
+    icon: Files,
   },
 ];
