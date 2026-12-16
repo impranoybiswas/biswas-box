@@ -430,7 +430,7 @@ export function ImagesPdfConverterTab() {
                       <span className="text-slate-400">#{idx + 1}</span>
                     </div>
 
-                    <div className="aspect-[3/4] rounded-xl bg-slate-100 dark:bg-zinc-950 overflow-hidden flex items-center justify-center p-1 cursor-grab">
+                    <div className="aspect-3/4 rounded-xl bg-slate-100 dark:bg-zinc-950 overflow-hidden flex items-center justify-center p-1 cursor-grab">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={item.previewUrl}
@@ -646,7 +646,7 @@ export function ImagesPdfConverterTab() {
                       </span>
                     </div>
 
-                    <div className="aspect-[3/4] rounded-xl bg-slate-100 dark:bg-zinc-950 overflow-hidden flex items-center justify-center p-1">
+                    <div className="aspect-3/4 rounded-xl bg-slate-100 dark:bg-zinc-950 overflow-hidden flex items-center justify-center p-1">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={item.objectUrl}

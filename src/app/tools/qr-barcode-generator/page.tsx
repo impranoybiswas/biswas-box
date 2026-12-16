@@ -362,9 +362,9 @@ export default function QrBarcodeGeneratorPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setMode(tab.id)}
-              className={`inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${
+              className={`inline-flex h-10 items-center justify-center gap-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                 active
-                  ? "bg-emerald-600 text-white shadow-xs"
+                  ? "bg-emerald-600 text-white shadow-sm"
                   : "text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80"
               }`}
             >
