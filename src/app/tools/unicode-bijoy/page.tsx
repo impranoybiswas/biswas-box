@@ -2,7 +2,6 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight,
   ArrowRight,
   ArrowLeft,
   Check,
@@ -13,6 +12,11 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import {
+  ToolButton,
+  ToolPageContainer,
+  ToolPageHeader,
+} from '@/components/ui/ToolUI';
 import {
   convertBijoyToUnicode,
   convertUnicodeToBijoy,
@@ -241,56 +245,39 @@ export default function UnicodeBijoyPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-            <ArrowLeftRight className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-              Unicode ⇄ Bijoy Converter
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              High-precision Bengali ANSI (SutonnyMJ) ⇄ Unicode conversion with built-in UniJoy & Avro
-            </p>
-          </div>
-        </div>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="Unicode ⇄ Bijoy Converter"
+        description="High-precision Bengali ANSI (SutonnyMJ) ⇄ Unicode conversion with built-in UniJoy & Avro"
+        actions={
+          <>
+            <label className="inline-flex h-10 items-center gap-2 px-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoConvert}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAutoConvert(next);
+                  if (next && unicodeText) {
+                    setBijoyText(convertUnicodeToBijoy(unicodeText));
+                  }
+                }}
+                className="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer"
+              />
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <span>Auto-Convert on Type</span>
+            </label>
 
-        {/* Top Utility Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-700 dark:text-zinc-300 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={autoConvert}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setAutoConvert(next);
-                if (next && unicodeText) {
-                  setBijoyText(convertUnicodeToBijoy(unicodeText));
-                }
-              }}
-              className="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer"
-            />
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
-            <span>Auto-Convert on Type</span>
-          </label>
-
-          <button
-            type="button"
-            onClick={() => setShowCheatSheet((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
-              showCheatSheet
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Typing Guide</span>
-          </button>
-        </div>
-      </div>
+            <ToolButton
+              variant={showCheatSheet ? 'active' : 'secondary'}
+              onClick={() => setShowCheatSheet((prev) => !prev)}
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Typing Guide</span>
+            </ToolButton>
+          </>
+        }
+      />
 
       {/* Collapsible Typing Guide */}
       {showCheatSheet && (
@@ -501,6 +488,6 @@ export default function UnicodeBijoyPage() {
           </div>
         </section>
       </div>
-    </div>
+    </ToolPageContainer>
   );
 }

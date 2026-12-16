@@ -9,11 +9,18 @@ import {
   Check,
   Copy,
   Eraser,
+  Landmark,
   Minus,
-  Percent,
+  PiggyBank,
   Receipt,
+  ShieldCheck,
   Tag,
 } from 'lucide-react';
+import { BankLoanDpsTab } from '@/components/finance/BankLoanDpsTab';
+import {
+  ToolPageContainer,
+  ToolPageHeader,
+} from '@/components/ui/ToolUI';
 import {
   calculatePercentageChange,
   calculateSequentialDiscount,
@@ -25,7 +32,13 @@ import {
   type VatMode,
 } from '@/utils/percentageVatUtils';
 
-type CalcTab = 'discount' | 'vat' | 'percentage';
+type CalcTab =
+  | 'discount'
+  | 'vat'
+  | 'percentage'
+  | 'loan'
+  | 'dps'
+  | 'sanchaypatra';
 
 const DISCOUNT_CHIPS = [5, 10, 15, 20, 25, 30, 50, 70] as const;
 
@@ -126,66 +139,93 @@ export default function PercentageVatCalculatorPage() {
   const savedBarPct = Math.max(0, 100 - finalBarPct);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      {/* Header */}
-      <header className="flex items-start gap-3.5">
-        <div className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <Percent className="h-5 w-5" />
-        </div>
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-            <Percent className="h-3 w-3 sm:hidden" />
-            Financial &amp; Everyday Math
-          </div>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 sm:text-3xl">
-            Percentage, VAT &amp; Discount Calculator
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-            Sequential discount pricing, Bangladeshi VAT inclusive/exclusive extraction, and quick percentage math.
-          </p>
-        </div>
-      </header>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="Percentage, VAT, Loan & Savings Calculator"
+        description="Sequential discount, BD VAT extract, percentage math, Bank EMI, DPS & Sanchaypatra calculator."
+      />
 
-      {/* Mode Switcher Tabs Below Header */}
+      {/* Unified 6-Tab Mode Switcher Row Below Header */}
       <nav
         aria-label="Calculator Modes"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-xs dark:border-zinc-800/80 dark:bg-zinc-900/90"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-xs dark:border-zinc-800/80 dark:bg-zinc-900/90"
       >
         <button
           type="button"
           onClick={() => setActiveTab('discount')}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
             activeTab === 'discount'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
           }`}
         >
-          <Tag className="h-4 w-4 shrink-0" />
+          <Tag className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">Discount</span>
         </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('vat')}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
             activeTab === 'vat'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
           }`}
         >
-          <Receipt className="h-4 w-4 shrink-0" />
+          <Receipt className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">VAT / Tax</span>
         </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('percentage')}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
             activeTab === 'percentage'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
           }`}
         >
-          <Calculator className="h-4 w-4 shrink-0" />
+          <Calculator className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">All-in-One %</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('loan')}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
+            activeTab === 'loan'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
+          }`}
+        >
+          <Landmark className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Bank Loan / EMI</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('dps')}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
+            activeTab === 'dps'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
+          }`}
+        >
+          <PiggyBank className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Monthly DPS</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('sanchaypatra')}
+          className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
+            activeTab === 'sanchaypatra'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
+          }`}
+        >
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Sanchaypatra</span>
         </button>
       </nav>
 
@@ -904,6 +944,11 @@ export default function PercentageVatCalculatorPage() {
           </article>
         </div>
       )}
-    </div>
+
+      {/* TABS 4–6: BANK LOAN / EMI, MONTHLY DPS & SANCHAYPATRA */}
+      {(activeTab === 'loan' ||
+        activeTab === 'dps' ||
+        activeTab === 'sanchaypatra') && <BankLoanDpsTab mode={activeTab} />}
+    </ToolPageContainer>
   );
 }

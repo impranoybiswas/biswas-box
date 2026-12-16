@@ -72,10 +72,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'land-converter',
-    label: 'Land Area Converter',
-    shortLabel: 'Land',
+    label: 'Unit Converter',
+    shortLabel: 'Units',
     href: '/tools/land-converter',
-    description: 'Decimal, Katha, Bigha, Acre, Gonda & sq. ft.',
+    description: 'Land area (Decimal/Katha), Length, Weight/Vori, Volume/CFT',
     icon: LandPlot,
   },
   {
@@ -112,10 +112,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'percentage-vat-calculator',
-    label: 'Percentage, VAT & Discount',
-    shortLabel: 'VAT & Discount',
+    label: 'Finance, VAT & EMI',
+    shortLabel: 'VAT & EMI',
     href: '/tools/percentage-vat-calculator',
-    description: 'Sequential discount, BD VAT extract & % math',
+    description: 'Discount, VAT, % math, Bank Loan EMI, DPS & Sanchaypatra',
     icon: Percent,
   },
   {

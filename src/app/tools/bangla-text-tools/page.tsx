@@ -5,13 +5,17 @@ import {
   Check,
   Copy,
   Eraser,
-  FileText,
   Hash,
   RotateCcw,
   Sparkles,
   Undo2,
   WrapText,
 } from 'lucide-react';
+import {
+  ToolButton,
+  ToolPageContainer,
+  ToolPageHeader,
+} from '@/components/ui/ToolUI';
 import {
   analyzeBanglaText,
   cleanExtraSpaces,
@@ -84,35 +88,22 @@ export default function BanglaTextToolsPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-              Bangla Word Counter & Text Cleaner
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              Unicode Bangla/English word analytics, PDF line-break fixer, digit & punctuation tools
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setUndoStack([]);
-            setOriginalSnapshot(SAMPLE_BANGLA_TEXT);
-            setText(SAMPLE_BANGLA_TEXT);
-          }}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:border-emerald-500/40 transition cursor-pointer"
-        >
-          Load Sample Text
-        </button>
-      </div>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="Bangla Text Tools"
+        description="Unicode Bangla/English word analytics, PDF line-break fixer, digit & punctuation tools"
+        actions={
+          <ToolButton
+            onClick={() => {
+              setUndoStack([]);
+              setOriginalSnapshot(SAMPLE_BANGLA_TEXT);
+              setText(SAMPLE_BANGLA_TEXT);
+            }}
+          >
+            Load Sample Text
+          </ToolButton>
+        }
+      />
 
       {/* Live Statistics Bar */}
       <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -263,9 +254,9 @@ export default function BanglaTextToolsPage() {
           value={text}
           onChange={(e) => handleManualChange(e.target.value)}
           placeholder="এখানে বাংলা বা ইংরেজি টেক্সট লিখুন অথবা পেস্ট করুন..."
-          className="w-full min-h-[340px] p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60 text-base text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 resize-y leading-relaxed"
+          className="w-full min-h-85 p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60 text-base text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 resize-y leading-relaxed"
         />
       </section>
-    </div>
+    </ToolPageContainer>
   );
 }

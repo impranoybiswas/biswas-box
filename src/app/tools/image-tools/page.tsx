@@ -9,7 +9,6 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Gauge,
-  Image as ImageIcon,
   Lock,
   Maximize2,
   RefreshCw,
@@ -36,6 +35,10 @@ import {
   renderTransformedCanvas,
 } from '@/utils/imageProcessor';
 import { InteractiveCropper } from '@/components/image-tools/InteractiveCropper';
+import {
+  ToolPageContainer,
+  ToolPageHeader,
+} from '@/components/ui/ToolUI';
 
 type StudioTab = 'resize' | 'compress' | 'crop' | 'convert';
 
@@ -429,28 +432,17 @@ export default function ImageToolsStudioPage() {
       : 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
-            <ImageIcon className="w-5 h-5" />
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="All-in-One Image Tools Studio"
+        description="100% client-side HTML5 Canvas editor — resize, target-KB compress, crop, rotate & convert"
+        actions={
+          <div className="inline-flex h-10 items-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Zero Server Uploads · Private</span>
           </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-              All-in-One Image Tools Studio
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              100% client-side HTML5 Canvas editor — resize, target-KB compress, crop, rotate &amp; convert
-            </p>
-          </div>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Zero Server Uploads · Private</span>
-        </div>
-      </div>
+        }
+      />
 
       {/* Hidden File Input */}
       <input
@@ -1265,6 +1257,6 @@ export default function ImageToolsStudioPage() {
           </div>
         </div>
       )}
-    </div>
+    </ToolPageContainer>
   );
 }

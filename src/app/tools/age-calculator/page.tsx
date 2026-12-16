@@ -5,10 +5,13 @@ import {
   Cake,
   Calendar,
   CalendarCheck2,
-  CalendarClock,
   Check,
   Copy,
 } from "lucide-react";
+import {
+  ToolPageContainer,
+  ToolPageHeader,
+} from "@/components/ui/ToolUI";
 import {
   calculateExactAge,
   getTodayParsedDate,
@@ -91,21 +94,11 @@ export default function AgeCalculatorPage() {
     : "";
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
-          <CalendarClock className="w-5 h-5" />
-        </div>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Age Calculator
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Precision calendar age &amp; date-difference calculator
-          </p>
-        </div>
-      </div>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="Age Calculator"
+        description="Precision calendar age & date-difference calculator"
+      />
 
       {/* Inputs Card */}
       <section className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 sm:p-6 shadow-xs">
@@ -341,6 +334,6 @@ export default function AgeCalculatorPage() {
           </div>
         </div>
       )}
-    </div>
+    </ToolPageContainer>
   );
 }

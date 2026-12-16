@@ -25,6 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import { signIn, useSession } from '@/lib/auth-client';
+import {
+  ToolButton,
+  ToolPageContainer,
+  ToolPageHeader,
+} from '@/components/ui/ToolUI';
 
 interface CloudBookmarkRecord {
   id: string;
@@ -623,18 +628,18 @@ export default function BookmarksPage() {
   // 1. Session Loading Skeleton
   if (isPending) {
     return (
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <ToolPageContainer>
         <div className="h-20 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/70 animate-pulse" />
         <div className="h-64 rounded-2xl bg-slate-200/70 dark:bg-zinc-800/70 animate-pulse" />
-      </div>
+      </ToolPageContainer>
     );
   }
 
   // 2. Strict Auth Gate — Logged-In Users Only
   if (!userId) {
     return (
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <div className="rounded-3xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-8 sm:p-10 text-center shadow-sm space-y-5">
+      <ToolPageContainer className="py-12 sm:py-16">
+        <div className="mx-auto max-w-3xl rounded-3xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-8 sm:p-10 text-center shadow-sm space-y-5">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
             <Lock className="w-6 h-6" />
           </div>
@@ -662,59 +667,41 @@ export default function BookmarksPage() {
             <span>{signingIn ? 'Redirecting to Google...' : 'Sign in with Google'}</span>
           </button>
         </div>
-      </div>
+      </ToolPageContainer>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
-      {/* Header */}
-      <header className="flex items-start gap-3.5">
-        <div className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <Bookmark className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 sm:text-3xl">
-            Bookmarks Manager
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-            Organize favorite sites with categories, pinned stars, instant search, and JSON import/export.
-          </p>
-        </div>
-      </header>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="Bookmarks Manager"
+        description="Organize favorite sites with categories, pinned stars, instant search, and JSON import/export."
+      />
 
       {/* Action Buttons Row Below Header */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={openAddForm}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 text-xs font-semibold text-white shadow-xs transition-all duration-200 active:scale-[0.98] cursor-pointer"
-        >
+        <ToolButton variant="primary" onClick={openAddForm}>
           <Plus className="h-4 w-4" />
           <span>Add Bookmark</span>
-        </button>
+        </ToolButton>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <ToolButton
             onClick={handleRefresh}
             disabled={isRefreshing || isLoading}
             title="Refresh from Google Sheets"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-emerald-600' : ''}`} />
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
+          </ToolButton>
 
-          <button
-            type="button"
+          <ToolButton
             onClick={() => fileInputRef.current?.click()}
             disabled={isBulkImporting}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5" />
             <span>Import</span>
-          </button>
+          </ToolButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -723,15 +710,13 @@ export default function BookmarksPage() {
             className="hidden"
           />
 
-          <button
-            type="button"
+          <ToolButton
             onClick={handleExportJson}
             disabled={bookmarks.length === 0}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export</span>
-          </button>
+          </ToolButton>
         </div>
       </div>
 
@@ -1231,6 +1216,6 @@ export default function BookmarksPage() {
           </div>
         </div>
       )}
-    </div>
+    </ToolPageContainer>
   );
 }

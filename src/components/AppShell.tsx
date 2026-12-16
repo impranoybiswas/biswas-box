@@ -319,14 +319,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Right Column: Desktop Top Bar + Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="hidden md:flex sticky top-0 z-20 h-15 px-6 items-center justify-between border-b border-slate-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-900/75 backdrop-blur-md">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-sm font-medium text-slate-800 dark:text-zinc-200 truncate">
-              {activeNavItem.label}
-            </span>
-            <span className="text-xs text-slate-400 dark:text-zinc-500 hidden lg:inline truncate">
-              · {activeNavItem.description}
-            </span>
-          </div>
+          {pathname !== '/' ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-medium text-slate-800 dark:text-zinc-200 truncate">
+                {activeNavItem.label}
+              </span>
+              <span className="text-xs text-slate-400 dark:text-zinc-500 hidden lg:inline truncate">
+                · {activeNavItem.description}
+              </span>
+            </div>
+          ) : (
+            <div />
+          )}
 
           <div className="flex items-center gap-2 shrink-0">
             <ToolSearchButton />

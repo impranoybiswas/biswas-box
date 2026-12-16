@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
-  Boxes,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +13,10 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { GeometryCanvas } from "@/components/GeometryCanvas";
+import {
+  ToolPageContainer,
+  ToolPageHeader,
+} from "@/components/ui/ToolUI";
 import {
   formatGeometryNumber,
   formatUnitText,
@@ -125,26 +128,11 @@ export default function GeometryLabPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5 sm:space-y-6">
-      {/* Header */}
-      <header className="flex items-start gap-3.5">
-        <div className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <Boxes className="h-5 w-5" />
-        </div>
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-            <Boxes className="h-3 w-3 sm:hidden" />
-            Interactive 10 3D Solids &amp; 6 2D Shapes
-          </div>
-          <h1 className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-zinc-50 sm:text-3xl">
-            2D &amp; 3D Geometry Lab (জ্যামিতি ল্যাব)
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-            Explore 3D solids &amp; 2D shapes visually with live dimensions,
-            step-by-step formulas, and bilingual labels.
-          </p>
-        </div>
-      </header>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="2D & 3D Geometry Lab (জ্যামিতি ল্যাব)"
+        description="Explore 3D solids & 2D shapes visually with live dimensions, step-by-step formulas, and bilingual labels."
+      />
 
       {/* Unified Shape Dropdown, Unit, Digit Toggle & Reset Control Row */}
       <section className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-3.5 sm:p-4 shadow-xs transition-all duration-200">
@@ -483,6 +471,6 @@ export default function GeometryLabPage() {
           )}
         </div>
       </div>
-    </div>
+    </ToolPageContainer>
   );
 }

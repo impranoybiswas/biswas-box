@@ -23,6 +23,10 @@ import {
   type WifiQrConfig,
 } from "@/utils/qrBarcodeUtils";
 import { CodeScannerPanel } from "@/components/qr-barcode/CodeScannerPanel";
+import {
+  ToolPageContainer,
+  ToolPageHeader,
+} from "@/components/ui/ToolUI";
 
 type GeneratorMode = "qr" | "barcode" | "scan";
 type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
@@ -315,28 +319,11 @@ export default function QrBarcodeGeneratorPage() {
   const effectiveBarcodeError = barcodeValidationError || barcodeRenderError;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20 shrink-0">
-          {mode === "qr" ? (
-            <QrCode className="w-5 h-5" />
-          ) : mode === "barcode" ? (
-            <Barcode className="w-5 h-5" />
-          ) : (
-            <ScanLine className="w-5 h-5" />
-          )}
-        </div>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            QR &amp; Barcode Studio
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Generate customizable QR codes &amp; 1D barcodes, or scan from
-            camera and image files
-          </p>
-        </div>
-      </div>
+    <ToolPageContainer>
+      <ToolPageHeader
+        title="QR & Barcode Studio"
+        description="Generate customizable QR codes & 1D barcodes, or scan from camera and image files"
+      />
 
       {/* 3-Tab Mode Switcher Placed Cleanly Below Header */}
       <div
@@ -933,6 +920,6 @@ export default function QrBarcodeGeneratorPage() {
       {mode === "scan" && (
         <CodeScannerPanel onUseInGenerator={handleUseScannedInGenerator} />
       )}
-    </div>
+    </ToolPageContainer>
   );
 }
