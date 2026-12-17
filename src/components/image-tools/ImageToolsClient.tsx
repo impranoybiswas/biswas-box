@@ -12,6 +12,7 @@ import {
   Gauge,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
   Lock,
   Maximize2,
   PenTool,
@@ -40,12 +41,13 @@ import {
 import { InteractiveCropper } from '@/components/image-tools/InteractiveCropper';
 import { BatchImageEditor } from '@/components/image-tools/BatchImageEditor';
 import { ImageToSvgPanel } from '@/components/image-tools/ImageToSvgPanel';
+import { CollageMaker } from '@/components/image-tools/CollageMaker';
 import {
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
 
-type StudioMode = 'single' | 'batch' | 'svg';
+type StudioMode = 'single' | 'batch' | 'svg' | 'collage';
 type StudioTab = 'resize' | 'compress' | 'crop' | 'convert';
 
 interface LoadedImageSource {
@@ -60,7 +62,9 @@ interface LoadedImageSource {
 }
 
 function normalizeModeParam(raw: string | null): StudioMode {
-  if (raw === 'batch' || raw === 'svg' || raw === 'single') return raw;
+  if (raw === 'batch' || raw === 'svg' || raw === 'collage' || raw === 'single') {
+    return raw;
+  }
   return 'single';
 }
 
@@ -97,12 +101,20 @@ const BG_COLOR_SWATCHES = ['#ffffff', '#f8fafc', '#e2e8f0', '#000000'] as const;
 export function ImageToolsClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const studioMode = normalizeModeParam(searchParams.get('mode'));
+  const studioMode = normalizeModeParam(
+    searchParams.get('tab') ?? searchParams.get('mode')
+  );
 
   const handleModeChange = useCallback(
     (nextMode: StudioMode) => {
       const params = new URLSearchParams(searchParams.toString());
-      params.set('mode', nextMode);
+      if (nextMode === 'collage') {
+        params.delete('mode');
+        params.set('tab', 'collage');
+      } else {
+        params.delete('tab');
+        params.set('mode', nextMode);
+      }
       router.replace(`/tools/image-tools?${params.toString()}`, { scroll: false });
     },
     [router, searchParams]
@@ -482,19 +494,20 @@ export function ImageToolsClient() {
     <ToolPageContainer>
       <ToolPageHeader
         title="All-in-One Image Tools Studio"
-        description="100% client-side HTML5 Canvas editor — single precision edits, batch processing & raster-to-SVG vectorization"
+        description="100% client-side HTML5 Canvas editor — single precision edits, batch processing, Image to SVG & Collage Maker"
       />
 
       {/* Mode Switcher Bar */}
       <nav
         aria-label="Image Studio Modes"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs max-w-xl"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs w-full"
       >
         {(
           [
             { id: 'single', label: 'Single Image', shortLabel: 'Single', icon: ImageIcon },
             { id: 'batch', label: 'Batch Edit', shortLabel: 'Batch', icon: Layers },
             { id: 'svg', label: 'Image to SVG', shortLabel: 'To SVG', icon: PenTool },
+            { id: 'collage', label: 'Image Collage', shortLabel: 'Collage', icon: LayoutGrid },
           ] as const
         ).map((mode) => {
           const Icon = mode.icon;
@@ -556,6 +569,10 @@ export function ImageToolsClient() {
           initialFile={pendingSvgFile}
           onConsumeInitialFile={() => setPendingSvgFile(null)}
         />
+      </div>
+
+      <div className={studioMode === 'collage' ? 'block' : 'hidden'}>
+        <CollageMaker isActive={studioMode === 'collage'} />
       </div>
 
       {studioMode === 'single' && (

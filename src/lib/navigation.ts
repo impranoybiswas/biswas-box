@@ -16,6 +16,7 @@ import {
   CloudUpload,
   ArrowLeftRight,
   Layers,
+  LayoutGrid,
   PenTool,
   Scissors,
   Stamp,
@@ -134,7 +135,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Image Tools Studio',
     shortLabel: 'Image Studio',
     href: '/tools/image-tools',
-    description: 'Single/Batch edit, KB compress, crop & Image to SVG',
+    description: 'Single/Batch edit, KB compress, Image to SVG & Collage Maker',
     icon: ImageIcon,
     category: 'Document & Media',
   },
@@ -283,6 +284,16 @@ export const TOOL_SUB_ITEMS: ToolSearchItem[] = [
     kind: 'tab',
     parentLabel: 'Image Studio',
     keywords: 'image to svg vectorize raster trace logo png to svg jpg to svg',
+  },
+  {
+    id: 'tab-image-collage',
+    label: 'Collage Maker (কোলাজ মেকার)',
+    description: 'Multi-photo grid collage maker, bento layouts, aspect ratios & captions',
+    href: '/tools/image-tools?tab=collage',
+    icon: LayoutGrid,
+    kind: 'tab',
+    parentLabel: 'Image Studio',
+    keywords: 'collage maker photo grid bento layout frame merge photos instagram',
   },
 
   // PDF Studio Tabs
