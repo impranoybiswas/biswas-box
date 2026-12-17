@@ -51,7 +51,7 @@ export default function ErrorPage({ error, retry, reset }: ErrorPageProps) {
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-zinc-50">
             Something went wrong
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-md mx-auto break-words">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-md mx-auto wrap-break-word">
             {errorMessage}
           </p>
           {digest && (

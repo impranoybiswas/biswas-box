@@ -15,6 +15,7 @@ import {
   Boxes,
   Files,
   CloudUpload,
+  PenTool,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -112,6 +113,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/image-tools',
     description: 'Resize, KB compress, crop, rotate & WebP/PNG/JPG',
     icon: ImageIcon,
+    category: 'Document & Media',
+  },
+  {
+    id: 'image-to-svg',
+    label: 'Image to SVG',
+    shortLabel: 'Img to SVG',
+    href: '/tools/image-to-svg',
+    description: 'Client-side raster JPG/PNG/WebP to pure vector SVG tracer',
+    icon: PenTool,
     category: 'Document & Media',
   },
   {

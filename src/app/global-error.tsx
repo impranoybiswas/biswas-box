@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import Link from 'next/link';
 import './globals.css';
 import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
 
@@ -80,16 +81,13 @@ export default function GlobalErrorPage({
               <span>Try Again</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                window.location.href = '/';
-              }}
-              className="inline-flex h-10 items-center justify-center gap-2 px-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            <Link
+              href="/"
+              className="inline-flex h-10 items-center justify-center gap-2 px-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-semibold transition"
             >
               <Home className="w-4 h-4 text-slate-400" />
               <span>Reload Home</span>
-            </button>
+            </Link>
           </div>
         </section>
       </body>
