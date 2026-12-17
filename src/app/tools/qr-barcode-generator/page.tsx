@@ -23,10 +23,7 @@ import {
   type WifiQrConfig,
 } from "@/utils/qrBarcodeUtils";
 import { CodeScannerPanel } from "@/components/qr-barcode/CodeScannerPanel";
-import {
-  ToolPageContainer,
-  ToolPageHeader,
-} from "@/components/ui/ToolUI";
+import { ToolPageContainer, ToolPageHeader } from "@/components/ui/ToolUI";
 
 type GeneratorMode = "qr" | "barcode" | "scan";
 type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
@@ -69,7 +66,7 @@ export default function QrBarcodeGeneratorPage() {
 
   // --- QR Code State ---
   const [qrPreset, setQrPreset] = useState<QrPresetType>("text");
-  const [plainText, setPlainText] = useState("https://biswasbox.local");
+  const [plainText, setPlainText] = useState("https://biswasbox.vercel.app");
   const [wifi, setWifi] = useState<WifiQrConfig>({
     ssid: "Biswas-Home-5G",
     password: "",
@@ -102,7 +99,7 @@ export default function QrBarcodeGeneratorPage() {
   const [barcodeValue, setBarcodeValue] = useState("BISWAS-BOX-2026");
   const [barWidth, setBarWidth] = useState(2);
   const [barHeight, setBarHeight] = useState(90);
-  const [barLineColor, setBarLineColor] = useState("#0f172a");
+  const [barLineColor, setBarLineColor] = useState("#000000");
   const [barBgColor, setBarBgColor] = useState("#ffffff");
   const [showBarText, setShowBarText] = useState(true);
   const [barcodeRenderError, setBarcodeRenderError] = useState<string | null>(
@@ -632,7 +629,7 @@ export default function QrBarcodeGeneratorPage() {
                     type="color"
                     value={qrFgColor}
                     onChange={(e) => setQrFgColor(e.target.value)}
-                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 cursor-pointer bg-transparent"
+                    className="size-8 cursor-pointer appearance-none rounded-full bg-transparent p-0 overflow-hidden [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full border border-slate-200 dark:border-zinc-700"
                   />
                   <span>Foreground</span>
                 </label>
@@ -642,7 +639,7 @@ export default function QrBarcodeGeneratorPage() {
                     type="color"
                     value={qrBgColor}
                     onChange={(e) => setQrBgColor(e.target.value)}
-                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 cursor-pointer bg-transparent"
+                    className="size-8 cursor-pointer appearance-none rounded-full bg-transparent p-0 overflow-hidden [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full border border-slate-200 dark:border-zinc-700"
                   />
                   <span>Background</span>
                 </label>
@@ -835,7 +832,7 @@ export default function QrBarcodeGeneratorPage() {
                     type="color"
                     value={barLineColor}
                     onChange={(e) => setBarLineColor(e.target.value)}
-                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 cursor-pointer bg-transparent"
+                    className="size-8 cursor-pointer appearance-none rounded-full bg-transparent p-0 overflow-hidden [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full border border-slate-200 dark:border-zinc-700"
                   />
                   <span>Bar Color</span>
                 </label>
@@ -845,7 +842,7 @@ export default function QrBarcodeGeneratorPage() {
                     type="color"
                     value={barBgColor}
                     onChange={(e) => setBarBgColor(e.target.value)}
-                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-zinc-700 cursor-pointer bg-transparent"
+                    className="size-8 cursor-pointer appearance-none rounded-full bg-transparent p-0 overflow-hidden [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-moz-color-swatch]:rounded-full border border-slate-200 dark:border-zinc-700"
                   />
                   <span>Background</span>
                 </label>

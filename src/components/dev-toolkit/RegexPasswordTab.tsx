@@ -1,52 +1,47 @@
-'use client';
+"use client";
 
-import React, { useMemo, useState } from 'react';
-import {
-  Check,
-  Copy,
-  KeyRound,
-  RefreshCw,
-  Regex,
-  Shield,
-} from 'lucide-react';
+import React, { useMemo, useState } from "react";
+import { Check, Copy, KeyRound, RefreshCw, Regex, Shield } from "lucide-react";
 import {
   evaluatePasswordStrength,
   evaluateRegex,
   generateSecurePasswords,
   type PasswordGeneratorOptions,
-} from '@/utils/devTools';
-import { useMounted } from '@/hooks/useClientStorage';
+} from "@/utils/devTools";
+import { useMounted } from "@/hooks/useClientStorage";
 
 const REGEX_PRESETS = [
   {
-    label: 'Email',
-    pattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}',
-    sample: 'Contact tanvir.biswas@example.com or support@biswasbox.dev',
+    label: "Email",
+    pattern: "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}",
+    sample: "Contact tanvir.biswas@example.com or support@biswasbox.dev",
   },
   {
-    label: 'BD Phone',
-    pattern: '(?:\\+8801|01)[3-9]\\d{8}',
-    sample: 'Call +8801712345678 or 01898765432 today.',
+    label: "BD Phone",
+    pattern: "(?:\\+8801|01)[3-9]\\d{8}",
+    sample: "Call +8801712345678 or 01898765432 today.",
   },
   {
-    label: 'URL',
-    pattern: 'https?:\\/\\/[\\w.-]+(?:\\.[\\w.-]+)+[\\w\\-._~:/?#[\\]@!$&\'()*+,;=]*',
-    sample: 'Visit https://biswasbox.local/tools/dev-toolkit?tab=json',
+    label: "URL",
+    pattern:
+      "https?:\\/\\/[\\w.-]+(?:\\.[\\w.-]+)+[\\w\\-._~:/?#[\\]@!$&'()*+,;=]*",
+    sample: "Visit https://biswasbox.vercel.app/tools/dev-toolkit?tab=json",
   },
   {
-    label: 'Hex Color',
-    pattern: '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\\b',
-    sample: 'Primary #10b981, dark #09090b, white #fff',
+    label: "Hex Color",
+    pattern: "#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\\b",
+    sample: "Primary #10b981, dark #09090b, white #fff",
   },
   {
-    label: 'Date (YYYY-MM-DD)',
-    pattern: '\\b(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\b',
-    sample: 'Created on 2026-12-15, deadline 2027-01-31',
+    label: "Date (YYYY-MM-DD)",
+    pattern: "\\b(\\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\b",
+    sample: "Created on 2026-12-15, deadline 2027-01-31",
   },
   {
-    label: 'IPv4',
-    pattern: '\\b(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\b',
-    sample: 'Gateway 192.168.0.1 and DNS 8.8.8.8',
+    label: "IPv4",
+    pattern:
+      "\\b(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\b",
+    sample: "Gateway 192.168.0.1 and DNS 8.8.8.8",
   },
 ] as const;
 
@@ -54,19 +49,19 @@ export function RegexPasswordTab() {
   const mounted = useMounted();
 
   // --- Regex Tester State ---
-  const [pattern, setPattern] = useState('(?:\\+8801|01)[3-9]\\d{8}');
+  const [pattern, setPattern] = useState("(?:\\+8801|01)[3-9]\\d{8}");
   const [flags, setFlags] = useState({ g: true, i: false, m: false, s: false });
   const [testText, setTestText] = useState(
-    'Office: +8801712345678\nPersonal: 01898765432\nInvalid: 01200000000'
+    "Office: +8801712345678\nPersonal: 01898765432\nInvalid: 01200000000",
   );
 
-  const flagStr = `${flags.g ? 'g' : ''}${flags.i ? 'i' : ''}${flags.m ? 'm' : ''}${
-    flags.s ? 's' : ''
+  const flagStr = `${flags.g ? "g" : ""}${flags.i ? "i" : ""}${flags.m ? "m" : ""}${
+    flags.s ? "s" : ""
   }`;
 
   const regexResult = useMemo(
     () => evaluateRegex(pattern, flagStr, testText),
-    [pattern, flagStr, testText]
+    [pattern, flagStr, testText],
   );
 
   // --- Password Generator State ---
@@ -88,7 +83,7 @@ export function RegexPasswordTab() {
     return generateSecurePasswords(pwdOptions, bulkCount);
   }, [mounted, pwdOptions, bulkCount, regenSeed]);
 
-  const primaryStrength = evaluatePasswordStrength(passwords[0] ?? '');
+  const primaryStrength = evaluatePasswordStrength(passwords[0] ?? "");
 
   const hasAnyCharset =
     pwdOptions.uppercase ||
@@ -99,7 +94,12 @@ export function RegexPasswordTab() {
   const updatePwdOption = (patch: Partial<PasswordGeneratorOptions>) => {
     setPwdOptions((prev) => {
       const next = { ...prev, ...patch };
-      if (!next.uppercase && !next.lowercase && !next.numbers && !next.symbols) {
+      if (
+        !next.uppercase &&
+        !next.lowercase &&
+        !next.numbers &&
+        !next.symbols
+      ) {
         return prev; // keep at least one charset active
       }
       return next;
@@ -115,12 +115,12 @@ export function RegexPasswordTab() {
 
   const strengthColor =
     primaryStrength.score === 4
-      ? 'bg-emerald-500 text-emerald-700 dark:text-emerald-300'
+      ? "bg-emerald-500 text-emerald-700 dark:text-emerald-300"
       : primaryStrength.score === 3
-        ? 'bg-teal-500 text-teal-700 dark:text-teal-300'
+        ? "bg-teal-500 text-teal-700 dark:text-teal-300"
         : primaryStrength.score === 2
-          ? 'bg-amber-500 text-amber-700 dark:text-amber-300'
-          : 'bg-rose-500 text-rose-700 dark:text-rose-300';
+          ? "bg-amber-500 text-amber-700 dark:text-amber-300"
+          : "bg-rose-500 text-rose-700 dark:text-rose-300";
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -129,25 +129,29 @@ export function RegexPasswordTab() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Regex className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-sm sm:text-base font-semibold">Regular Expression Tester</h2>
+            <h2 className="text-sm sm:text-base font-semibold">
+              Regular Expression Tester
+            </h2>
           </div>
 
           <span
             className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
               regexResult.isValid
-                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                : "bg-rose-500/12 text-rose-700 dark:text-rose-300"
             }`}
           >
             {regexResult.isValid
-              ? `${regexResult.matches.length} ${regexResult.matches.length === 1 ? 'match' : 'matches'}`
-              : 'Invalid Pattern'}
+              ? `${regexResult.matches.length} ${regexResult.matches.length === 1 ? "match" : "matches"}`
+              : "Invalid Pattern"}
           </span>
         </div>
 
         {/* Presets */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-slate-400 dark:text-zinc-500">Presets:</span>
+          <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+            Presets:
+          </span>
           {REGEX_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -179,12 +183,17 @@ export function RegexPasswordTab() {
           </div>
 
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 text-xs">
-            {(['g', 'i', 'm', 's'] as const).map((flag) => (
-              <label key={flag} className="inline-flex items-center gap-1 cursor-pointer font-mono">
+            {(["g", "i", "m", "s"] as const).map((flag) => (
+              <label
+                key={flag}
+                className="inline-flex items-center gap-1 cursor-pointer font-mono"
+              >
                 <input
                   type="checkbox"
                   checked={flags[flag]}
-                  onChange={(e) => setFlags({ ...flags, [flag]: e.target.checked })}
+                  onChange={(e) =>
+                    setFlags({ ...flags, [flag]: e.target.checked })
+                  }
                   className="w-3.5 h-3.5 accent-emerald-600"
                 />
                 <span>{flag}</span>
@@ -232,7 +241,7 @@ export function RegexPasswordTab() {
                   </mark>
                 ) : (
                   <React.Fragment key={i}>{seg.text}</React.Fragment>
-                )
+                ),
               )
             )}
           </div>
@@ -249,12 +258,12 @@ export function RegexPasswordTab() {
                 <div className="font-mono">
                   <span className="text-slate-400 mr-2">#{idx + 1}</span>
                   <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                    {m.text || '(empty)'}
+                    {m.text || "(empty)"}
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400 font-mono">
                   index {m.index}–{m.end}
-                  {m.groups.length > 0 && ` · groups: [${m.groups.join(', ')}]`}
+                  {m.groups.length > 0 && ` · groups: [${m.groups.join(", ")}]`}
                 </div>
               </div>
             ))}
@@ -267,7 +276,9 @@ export function RegexPasswordTab() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-sm sm:text-base font-semibold">Password Generator</h2>
+            <h2 className="text-sm sm:text-base font-semibold">
+              Password Generator
+            </h2>
           </div>
 
           <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
@@ -309,7 +320,9 @@ export function RegexPasswordTab() {
         {mounted && (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 dark:text-zinc-400">Strength</span>
+              <span className="text-slate-500 dark:text-zinc-400">
+                Strength
+              </span>
               <span className="font-semibold">
                 {primaryStrength.label} ({primaryStrength.entropyBits} bits)
               </span>
@@ -320,8 +333,8 @@ export function RegexPasswordTab() {
                   key={step}
                   className={`h-1.5 rounded-full transition ${
                     step <= primaryStrength.score
-                      ? strengthColor.split(' ')[0]
-                      : 'bg-slate-200 dark:bg-zinc-800'
+                      ? strengthColor.split(" ")[0]
+                      : "bg-slate-200 dark:bg-zinc-800"
                   }`}
                 />
               ))}
@@ -342,7 +355,9 @@ export function RegexPasswordTab() {
             min={8}
             max={64}
             value={pwdOptions.length}
-            onChange={(e) => updatePwdOption({ length: Number(e.target.value) })}
+            onChange={(e) =>
+              updatePwdOption({ length: Number(e.target.value) })
+            }
             className="w-full accent-emerald-600 cursor-pointer"
           />
         </div>
@@ -351,10 +366,10 @@ export function RegexPasswordTab() {
         <div className="grid grid-cols-2 gap-2 text-xs">
           {(
             [
-              { key: 'uppercase', label: 'Uppercase (A-Z)' },
-              { key: 'lowercase', label: 'Lowercase (a-z)' },
-              { key: 'numbers', label: 'Numbers (0-9)' },
-              { key: 'symbols', label: 'Symbols (!@#$%)' },
+              { key: "uppercase", label: "Uppercase (A-Z)" },
+              { key: "lowercase", label: "Lowercase (a-z)" },
+              { key: "numbers", label: "Numbers (0-9)" },
+              { key: "symbols", label: "Symbols (!@#$%)" },
             ] as const
           ).map((item) => (
             <label
@@ -364,7 +379,9 @@ export function RegexPasswordTab() {
               <input
                 type="checkbox"
                 checked={pwdOptions[item.key]}
-                onChange={(e) => updatePwdOption({ [item.key]: e.target.checked })}
+                onChange={(e) =>
+                  updatePwdOption({ [item.key]: e.target.checked })
+                }
                 className="w-3.5 h-3.5 accent-emerald-600"
               />
               <span>{item.label}</span>
@@ -376,7 +393,9 @@ export function RegexPasswordTab() {
           <input
             type="checkbox"
             checked={pwdOptions.excludeAmbiguous}
-            onChange={(e) => updatePwdOption({ excludeAmbiguous: e.target.checked })}
+            onChange={(e) =>
+              updatePwdOption({ excludeAmbiguous: e.target.checked })
+            }
             className="w-3.5 h-3.5 accent-emerald-600"
           />
           <span>Exclude Ambiguous Characters (0, O, l, 1, I)</span>
@@ -392,8 +411,8 @@ export function RegexPasswordTab() {
                 onClick={() => setBulkCount(cnt)}
                 className={`px-3 py-1 rounded-lg font-medium transition cursor-pointer ${
                   bulkCount === cnt
-                    ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs'
-                    : 'text-slate-500 dark:text-zinc-400'
+                    ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 shadow-2xs"
+                    : "text-slate-500 dark:text-zinc-400"
                 }`}
               >
                 {cnt}×

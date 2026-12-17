@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Check,
   Cloud,
@@ -17,27 +17,27 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
-} from 'lucide-react';
-import { signIn, useSession } from '@/lib/auth-client';
-import { useLocalStorageState, useMounted } from '@/hooks/useClientStorage';
-import type { PublicSharedFile } from '@/types/telegramShare';
+} from "lucide-react";
+import { signIn, useSession } from "@/lib/auth-client";
+import { useLocalStorageState, useMounted } from "@/hooks/useClientStorage";
+import type { PublicSharedFile } from "@/types/telegramShare";
 import {
   formatBytes,
   formatReadableFileType,
   formatShareDateTime,
-} from '@/utils/shareFileUtils';
+} from "@/utils/shareFileUtils";
 import {
   ToolButton,
   ToolCard,
   ToolPageContainer,
   ToolPageHeader,
-} from '@/components/ui/ToolUI';
+} from "@/components/ui/ToolUI";
 import {
   ShareFileIcon,
   ShareQrPreview,
-} from '@/components/telegram-share/ShareFilePrimitives';
+} from "@/components/telegram-share/ShareFilePrimitives";
 
-const GUEST_SHARES_KEY = 'biswas_box_tg_shares';
+const GUEST_SHARES_KEY = "biswas_box_tg_shares";
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
 
 interface UploadApiResponse {
@@ -47,8 +47,8 @@ interface UploadApiResponse {
 }
 
 async function fetchCloudHistoryFromApi(): Promise<PublicSharedFile[] | null> {
-  const res = await fetch('/api/telegram-share/history', {
-    cache: 'no-store',
+  const res = await fetch("/api/telegram-share/history", {
+    cache: "no-store",
   });
   if (!res.ok) return null;
   const data = (await res.json()) as { items?: PublicSharedFile[] };
@@ -57,28 +57,35 @@ async function fetchCloudHistoryFromApi(): Promise<PublicSharedFile[] | null> {
 
 function uploadFileWithProgress(
   file: File,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
 ): Promise<UploadApiResponse> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/telegram-share/upload');
+    xhr.open("POST", "/api/telegram-share/upload");
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
-        const pct = Math.min(99, Math.round((event.loaded / event.total) * 100));
+        const pct = Math.min(
+          99,
+          Math.round((event.loaded / event.total) * 100),
+        );
         onProgress(pct);
       }
     };
 
     xhr.onload = () => {
       try {
-        const parsed = JSON.parse(xhr.responseText || '{}') as UploadApiResponse;
+        const parsed = JSON.parse(
+          xhr.responseText || "{}",
+        ) as UploadApiResponse;
         if (xhr.status >= 200 && xhr.status < 300) {
           onProgress(100);
           resolve(parsed);
         } else {
           reject(
-            new Error(parsed.error || `Upload failed with status ${xhr.status}.`)
+            new Error(
+              parsed.error || `Upload failed with status ${xhr.status}.`,
+            ),
           );
         }
       } catch {
@@ -87,11 +94,11 @@ function uploadFileWithProgress(
     };
 
     xhr.onerror = () => {
-      reject(new Error('Network error occurred while uploading the file.'));
+      reject(new Error("Network error occurred while uploading the file."));
     };
 
     const formData = new FormData();
-    formData.append('file', file, file.name);
+    formData.append("file", file, file.name);
     xhr.send(formData);
   });
 }
@@ -101,16 +108,15 @@ export default function TelegramCloudSharePage() {
   const { data: session, isPending: sessionPending } = useSession();
   const isAuthenticated = Boolean(session?.user?.id);
 
-  const [guestHistory, setGuestHistory] = useLocalStorageState<PublicSharedFile[]>(
-    GUEST_SHARES_KEY,
-    []
-  );
+  const [guestHistory, setGuestHistory] = useLocalStorageState<
+    PublicSharedFile[]
+  >(GUEST_SHARES_KEY, []);
   const [cloudHistory, setCloudHistory] = useState<PublicSharedFile[]>([]);
   const [loadingCloud, setLoadingCloud] = useState(false);
 
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadFileName, setUploadFileName] = useState("");
   const [uploadFileSize, setUploadFileSize] = useState(0);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -126,10 +132,10 @@ export default function TelegramCloudSharePage() {
 
   const buildAbsoluteShareUrl = useCallback(
     (shareId: string) => {
-      if (!mounted || typeof window === 'undefined') return `/share/${shareId}`;
+      if (!mounted || typeof window === "undefined") return `/share/${shareId}`;
       return `${window.location.origin}/share/${shareId}`;
     },
-    [mounted]
+    [mounted],
   );
 
   const fetchCloudHistory = useCallback(async () => {
@@ -171,19 +177,19 @@ export default function TelegramCloudSharePage() {
     async (file: File) => {
       if (isUploading) return;
       if (file.size <= 0) {
-        setUploadError('The selected file is empty (0 bytes).');
+        setUploadError("The selected file is empty (0 bytes).");
         return;
       }
       if (file.size > MAX_UPLOAD_BYTES) {
         setUploadError(
-          `File is too large (${formatBytes(file.size)}). Telegram Bot API supports up to 50 MB per file.`
+          `File is too large (${formatBytes(file.size)}). Telegram Bot API supports up to 50 MB per file.`,
         );
         return;
       }
 
       setUploadError(null);
       setIsUploading(true);
-      setUploadFileName(file.name || 'pasted-file');
+      setUploadFileName(file.name || "pasted-file");
       setUploadFileSize(file.size);
       setUploadPercent(0);
 
@@ -193,7 +199,7 @@ export default function TelegramCloudSharePage() {
         });
 
         if (!res.item) {
-          throw new Error('Server did not return uploaded file metadata.');
+          throw new Error("Server did not return uploaded file metadata.");
         }
 
         const created = res.item;
@@ -213,13 +219,13 @@ export default function TelegramCloudSharePage() {
         }
       } catch (err: unknown) {
         setUploadError(
-          err instanceof Error ? err.message : 'Failed to upload file.'
+          err instanceof Error ? err.message : "Failed to upload file.",
         );
       } finally {
         setIsUploading(false);
       }
     },
-    [isUploading, isAuthenticated, setGuestHistory]
+    [isUploading, isAuthenticated, setGuestHistory],
   );
 
   // Support Ctrl+V paste anywhere on the page for quick screenshot / image sharing
@@ -239,19 +245,19 @@ export default function TelegramCloudSharePage() {
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
-        if (item.kind === 'file') {
+        if (item.kind === "file") {
           const pastedFile = item.getAsFile();
           if (pastedFile) {
             e.preventDefault();
             const namedFile =
-              pastedFile.name && pastedFile.name !== 'image.png'
+              pastedFile.name && pastedFile.name !== "image.png"
                 ? pastedFile
                 : new File(
                     [pastedFile],
-                    `screenshot-${new Date().toISOString().slice(11, 19).replace(/:/g, '-')}.${
-                      (pastedFile.type.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '')
-                    }`,
-                    { type: pastedFile.type || 'image/png' }
+                    `screenshot-${new Date().toISOString().slice(11, 19).replace(/:/g, "-")}.${(
+                      pastedFile.type.split("/")[1] || "png"
+                    ).replace(/[^a-z0-9]/gi, "")}`,
+                    { type: pastedFile.type || "image/png" },
                   );
             void handleUploadFile(namedFile);
             break;
@@ -260,8 +266,8 @@ export default function TelegramCloudSharePage() {
       }
     };
 
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
   }, [handleUploadFile]);
 
   const handleCopyShareLink = async (shareId: string, copyKey: string) => {
@@ -282,17 +288,21 @@ export default function TelegramCloudSharePage() {
       setDeletingId(shareId);
       try {
         const res = await fetch(`/api/telegram-share/${shareId}`, {
-          method: 'DELETE',
+          method: "DELETE",
         });
         if (res.ok) {
-          setCloudHistory((prev) => prev.filter((item) => item.shareId !== shareId));
+          setCloudHistory((prev) =>
+            prev.filter((item) => item.shareId !== shareId),
+          );
           if (latestShare?.shareId === shareId) setLatestShare(null);
         }
       } finally {
         setDeletingId(null);
       }
     } else {
-      setGuestHistory((prev) => prev.filter((item) => item.shareId !== shareId));
+      setGuestHistory((prev) =>
+        prev.filter((item) => item.shareId !== shareId),
+      );
       if (latestShare?.shareId === shareId) setLatestShare(null);
     }
   };
@@ -301,8 +311,8 @@ export default function TelegramCloudSharePage() {
     try {
       setSigningIn(true);
       await signIn.social({
-        provider: 'google',
-        callbackURL: '/tools/telegram-share',
+        provider: "google",
+        callbackURL: "/tools/telegram-share",
       });
     } catch {
       setSigningIn(false);
@@ -314,7 +324,7 @@ export default function TelegramCloudSharePage() {
   return (
     <ToolPageContainer>
       <ToolPageHeader
-        title="Telegram Cloud File Share"
+        title="Send File URL"
         description="Upload any file up to 50 MB for instant no-login share links, media previews, and downloads."
         actions={
           <div className="inline-flex h-10 items-center gap-1.5 px-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
@@ -331,7 +341,7 @@ export default function TelegramCloudSharePage() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void handleUploadFile(file);
-          e.target.value = '';
+          e.target.value = "";
         }}
         className="hidden"
       />
@@ -355,15 +365,15 @@ export default function TelegramCloudSharePage() {
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !isUploading) {
+          if ((e.key === "Enter" || e.key === " ") && !isUploading) {
             e.preventDefault();
             fileInputRef.current?.click();
           }
         }}
         className={`rounded-3xl border-2 border-dashed p-8 sm:p-12 text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-4 ${
           isDraggingOver
-            ? 'border-emerald-500 bg-emerald-500/10 scale-[1.005]'
-            : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/85 hover:border-emerald-500/60 hover:bg-slate-50/70 dark:hover:bg-zinc-900'
+            ? "border-emerald-500 bg-emerald-500/10 scale-[1.005]"
+            : "border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/85 hover:border-emerald-500/60 hover:bg-slate-50/70 dark:hover:bg-zinc-900"
         }`}
       >
         <div className="w-15 h-15 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -395,7 +405,7 @@ export default function TelegramCloudSharePage() {
             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
               {uploadPercent < 100
                 ? `Uploading to server... ${uploadPercent}%`
-                : 'Storing in Telegram Cloud...'}
+                : "Storing in Telegram Cloud..."}
             </div>
           </div>
         ) : (
@@ -405,7 +415,9 @@ export default function TelegramCloudSharePage() {
                 Drop a file here, click to browse, or press Ctrl+V to paste
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-                Supports Images (JPG, PNG, WebP, GIF), Documents (PDF, DOCX, XLSX, TXT, CSV), Audio/Video (MP3, MP4), and Archives (ZIP, RAR).
+                Supports Images (JPG, PNG, WebP, GIF), Documents (PDF, DOCX,
+                XLSX, TXT, CSV), Audio/Video (MP3, MP4), and Archives (ZIP,
+                RAR).
               </p>
             </div>
             <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold shadow-xs">
@@ -440,15 +452,18 @@ export default function TelegramCloudSharePage() {
                   {latestShare.fileName}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  {formatReadableFileType(latestShare.mimeType, latestShare.fileName)} ·{' '}
-                  {formatBytes(latestShare.fileSize)}
+                  {formatReadableFileType(
+                    latestShare.mimeType,
+                    latestShare.fileName,
+                  )}{" "}
+                  · {formatBytes(latestShare.fileSize)}
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <ToolButton
-                variant={showLatestQr ? 'active' : 'secondary'}
+                variant={showLatestQr ? "active" : "secondary"}
                 onClick={() => setShowLatestQr((prev) => !prev)}
               >
                 <QrCode className="w-4 h-4" />
@@ -479,7 +494,10 @@ export default function TelegramCloudSharePage() {
             <ToolButton
               variant="primary"
               onClick={() =>
-                void handleCopyShareLink(latestShare.shareId, `latest-${latestShare.shareId}`)
+                void handleCopyShareLink(
+                  latestShare.shareId,
+                  `latest-${latestShare.shareId}`,
+                )
               }
               className="shrink-0"
             >
@@ -514,7 +532,8 @@ export default function TelegramCloudSharePage() {
           <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-600 dark:text-zinc-300">
             <HardDrive className="w-4 h-4 text-slate-400 shrink-0" />
             <span>
-              Sign in with Google to sync your sharing history across devices in Google Sheets.
+              Sign in with Google to sync your sharing history across devices in
+              Google Sheets.
             </span>
           </div>
           <button
@@ -524,7 +543,7 @@ export default function TelegramCloudSharePage() {
             className="inline-flex h-9 items-center justify-center gap-1.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer shrink-0 disabled:opacity-60"
           >
             <Cloud className="w-3.5 h-3.5" />
-            <span>{signingIn ? 'Redirecting...' : 'Sign in with Google'}</span>
+            <span>{signingIn ? "Redirecting..." : "Sign in with Google"}</span>
           </button>
         </div>
       )}
@@ -536,25 +555,6 @@ export default function TelegramCloudSharePage() {
             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-zinc-100">
               Shared Files History
             </h2>
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${
-                isAuthenticated
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-slate-100 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300'
-              }`}
-            >
-              {isAuthenticated ? (
-                <>
-                  <Cloud className="w-3 h-3" />
-                  <span>Synced to Google Sheet (Cloud)</span>
-                </>
-              ) : (
-                <>
-                  <HardDrive className="w-3 h-3" />
-                  <span>Saved in Browser (Local)</span>
-                </>
-              )}
-            </span>
           </div>
 
           {isAuthenticated && (
@@ -565,7 +565,7 @@ export default function TelegramCloudSharePage() {
               className="h-8 px-2.5"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${loadingCloud ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 ${loadingCloud ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
             </ToolButton>
@@ -584,7 +584,8 @@ export default function TelegramCloudSharePage() {
               No shared files yet
             </div>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Upload your first file above to generate an instant public link and QR code.
+              Upload your first file above to generate an instant public link
+              and QR code.
             </p>
           </div>
         ) : (
@@ -613,7 +614,7 @@ export default function TelegramCloudSharePage() {
                           <span>{formatBytes(item.fileSize)}</span>
                           <span>·</span>
                           <span>
-                            {mounted ? formatShareDateTime(item.createdAt) : ''}
+                            {mounted ? formatShareDateTime(item.createdAt) : ""}
                           </span>
                           <span>·</span>
                           <span>{item.downloadCount} downloads</span>
@@ -624,7 +625,9 @@ export default function TelegramCloudSharePage() {
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => void handleCopyShareLink(item.shareId, copyKey)}
+                        onClick={() =>
+                          void handleCopyShareLink(item.shareId, copyKey)
+                        }
                         className="inline-flex h-8 items-center gap-1 px-2.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-emerald-400/60 text-xs font-medium text-slate-700 dark:text-zinc-200 transition cursor-pointer"
                       >
                         {copiedId === copyKey ? (
@@ -646,15 +649,15 @@ export default function TelegramCloudSharePage() {
                         type="button"
                         onClick={() =>
                           setActiveRowQrId((prev) =>
-                            prev === item.shareId ? null : item.shareId
+                            prev === item.shareId ? null : item.shareId,
                           )
                         }
                         title="Toggle QR code"
                         aria-label={`Show QR code for ${item.fileName}`}
                         className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition cursor-pointer ${
                           isQrOpen
-                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                            : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
                         }`}
                       >
                         <QrCode className="w-3.5 h-3.5" />
