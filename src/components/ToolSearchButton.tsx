@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowRight, Search, X } from 'lucide-react';
-import { NAV_ITEMS } from '@/lib/navigation';
+import { TOOL_SEARCH_ITEMS } from '@/lib/navigation';
 
 interface ToolSearchButtonProps {
   compact?: boolean;
@@ -20,13 +20,15 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
 
   const filteredTools = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return NAV_ITEMS;
-    return NAV_ITEMS.filter(
+    if (!q) return TOOL_SEARCH_ITEMS;
+
+    return TOOL_SEARCH_ITEMS.filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||
-        item.shortLabel.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
-        item.href.toLowerCase().includes(q)
+        item.href.toLowerCase().includes(q) ||
+        (item.parentLabel?.toLowerCase().includes(q) ?? false) ||
+        (item.keywords?.toLowerCase().includes(q) ?? false)
     );
   }, [query]);
 
@@ -93,9 +95,9 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
       <button
         type="button"
         onClick={openModal}
-        title="Search tools & navigate"
+        title="Search tools & tabs"
         aria-label="Search tools"
-        className={`inline-flex h-9 items-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100 shadow-2xs transition cursor-pointer ${
+        className={`inline-flex h-9 items-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:border-emerald-400/60 hover:bg-slate-50 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100 shadow-2xs transition cursor-pointer ${
           compact ? 'w-9 justify-center p-0' : 'gap-2 px-3'
         }`}
       >
@@ -109,7 +111,7 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
           onClick={() => setOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Navigate to tools"
+          aria-label="Navigate to tools and tabs"
         >
           <div
             className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
@@ -127,7 +129,7 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
                   setSelectedIndex(0);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search any tool (e.g. Geometry, CGPA, Bijoy, QR)..."
+                placeholder="Search tools or tabs (e.g. Image to SVG, Bijoy, Barcode Scan, EMI)..."
                 className="flex-1 bg-transparent text-sm text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 outline-none"
               />
               {query && (
@@ -153,8 +155,8 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
               </button>
             </div>
 
-            {/* Filtered Tool List */}
-            <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+            {/* Filtered Tool & Tab List */}
+            <div className="max-h-96 overflow-y-auto p-2 space-y-1">
               {filteredTools.length === 0 ? (
                 <div className="py-10 text-center text-xs text-slate-500 dark:text-zinc-400">
                   No tools matching &ldquo;{query}&rdquo;
@@ -163,10 +165,12 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
                 filteredTools.map((item, idx) => {
                   const Icon = item.icon;
                   const isHighlighted = idx === safeSelectedIndex;
+                  const basePath = item.href.split('?')[0];
                   const isCurrent =
-                    item.href === '/'
+                    item.kind === 'tool' &&
+                    (basePath === '/'
                       ? pathname === '/'
-                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                      : pathname === basePath || pathname.startsWith(`${basePath}/`));
 
                   return (
                     <button
@@ -195,8 +199,13 @@ export function ToolSearchButton({ compact = false }: ToolSearchButtonProps) {
                             <span className="text-sm font-semibold truncate">
                               {item.label}
                             </span>
+                            {item.kind === 'tab' && item.parentLabel && (
+                              <span className="rounded-md bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-zinc-400 shrink-0">
+                                {item.parentLabel}
+                              </span>
+                            )}
                             {isCurrent && (
-                              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
                                 Active
                               </span>
                             )}

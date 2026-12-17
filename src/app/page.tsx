@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Cloud, Lock } from 'lucide-react';
 import { signIn, useSession } from '@/lib/auth-client';
 import { DateTimeWidgets } from '@/components/home/DateTimeWidgets';

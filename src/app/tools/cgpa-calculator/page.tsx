@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -23,6 +23,7 @@ import {
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
+import { TabQuerySync } from '@/components/ui/TabQuerySync';
 import {
   BD_BOARD_5_SCALE_RULES,
   calculateCoursesGpa,
@@ -44,6 +45,13 @@ import {
 } from '@/utils/cgpaCalculator';
 
 type CalcMode = 'gpa' | 'courses' | 'cumulative' | 'planner';
+
+const CALC_MODES: readonly CalcMode[] = [
+  'gpa',
+  'courses',
+  'cumulative',
+  'planner',
+];
 
 interface PersistedCgpaState {
   presetId: GradingPresetId;
@@ -502,6 +510,13 @@ export default function CgpaCalculatorPage() {
 
   return (
     <ToolPageContainer>
+      <Suspense fallback={null}>
+        <TabQuerySync
+          paramKey="tab"
+          validValues={CALC_MODES}
+          onSync={setActiveMode}
+        />
+      </Suspense>
       <ToolPageHeader
         title="GPA & CGPA Calculator"
         description="Calculate School, SSC & HSC GPA (5.00), University Course SGPA, Honours CGPA, and target GPA plans."

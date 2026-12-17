@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import {
@@ -24,8 +24,10 @@ import {
 } from "@/utils/qrBarcodeUtils";
 import { CodeScannerPanel } from "@/components/qr-barcode/CodeScannerPanel";
 import { ToolPageContainer, ToolPageHeader } from "@/components/ui/ToolUI";
+import { TabQuerySync } from "@/components/ui/TabQuerySync";
 
 type GeneratorMode = "qr" | "barcode" | "scan";
+const GENERATOR_MODES: readonly GeneratorMode[] = ["qr", "barcode", "scan"];
 type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
 type BarcodeFormat = "CODE128" | "EAN13" | "UPC" | "CODE39";
 
@@ -317,6 +319,13 @@ export default function QrBarcodeGeneratorPage() {
 
   return (
     <ToolPageContainer>
+      <Suspense fallback={null}>
+        <TabQuerySync
+          paramKey="mode"
+          validValues={GENERATOR_MODES}
+          onSync={setMode}
+        />
+      </Suspense>
       <ToolPageHeader
         title="QR & Barcode Studio"
         description="Generate customizable QR codes & 1D barcodes, or scan from camera and image files"

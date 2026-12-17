@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import {
   Image as ImageIcon,
   Layers,
@@ -8,12 +8,20 @@ import {
   Stamp,
 } from 'lucide-react';
 import { ToolPageContainer, ToolPageHeader } from '@/components/ui/ToolUI';
+import { TabQuerySync } from '@/components/ui/TabQuerySync';
 import { OrganizeMergeTab } from '@/components/pdf-studio/OrganizeMergeTab';
 import { SplitExtractTab } from '@/components/pdf-studio/SplitExtractTab';
 import { ImagesPdfConverterTab } from '@/components/pdf-studio/ImagesPdfConverterTab';
 import { WatermarkNumbersTab } from '@/components/pdf-studio/WatermarkNumbersTab';
 
 type PdfStudioMode = 'organize' | 'split' | 'convert' | 'watermark';
+
+const PDF_MODES: readonly PdfStudioMode[] = [
+  'organize',
+  'split',
+  'convert',
+  'watermark',
+];
 
 const STUDIO_TABS: Array<{
   id: PdfStudioMode;
@@ -52,6 +60,13 @@ export default function PdfStudioPage() {
 
   return (
     <ToolPageContainer>
+      <Suspense fallback={null}>
+        <TabQuerySync
+          paramKey="mode"
+          validValues={PDF_MODES}
+          onSync={setActiveMode}
+        />
+      </Suspense>
       <ToolPageHeader
         title="PDF Studio"
         description="Merge, organize, split, convert images ⇄ PDF, and add page numbers or watermarks locally in your browser."

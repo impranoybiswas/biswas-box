@@ -1,6 +1,5 @@
-import React from 'react';
-import Link from 'next/link';
-import { Compass, Home, Wrench } from 'lucide-react';
+import Link from "next/link";
+import { Compass, Home } from "lucide-react";
 
 export default function NotFoundPage() {
   return (
@@ -18,7 +17,8 @@ export default function NotFoundPage() {
             Page not found
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 leading-relaxed max-w-md mx-auto">
-            The page or tool you requested does not exist or may have been moved.
+            The page or tool you requested does not exist or may have been
+            moved.
           </p>
         </div>
 
@@ -29,14 +29,6 @@ export default function NotFoundPage() {
           >
             <Home className="w-4 h-4" />
             <span>Back to Home</span>
-          </Link>
-
-          <Link
-            href="/tools/telegram-share"
-            className="inline-flex h-10 items-center justify-center gap-2 px-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-semibold transition"
-          >
-            <Wrench className="w-4 h-4 text-slate-400" />
-            <span>Open Cloud Share</span>
           </Link>
         </div>
       </section>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -21,6 +21,7 @@ import {
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
+import { TabQuerySync } from '@/components/ui/TabQuerySync';
 import {
   calculatePercentageChange,
   calculateSequentialDiscount,
@@ -39,6 +40,15 @@ type CalcTab =
   | 'loan'
   | 'dps'
   | 'sanchaypatra';
+
+const CALC_TABS: readonly CalcTab[] = [
+  'discount',
+  'vat',
+  'percentage',
+  'loan',
+  'dps',
+  'sanchaypatra',
+];
 
 const DISCOUNT_CHIPS = [5, 10, 15, 20, 25, 30, 50, 70] as const;
 
@@ -140,6 +150,13 @@ export default function PercentageVatCalculatorPage() {
 
   return (
     <ToolPageContainer>
+      <Suspense fallback={null}>
+        <TabQuerySync
+          paramKey="tab"
+          validValues={CALC_TABS}
+          onSync={setActiveTab}
+        />
+      </Suspense>
       <ToolPageHeader
         title="Percentage, VAT, Loan & Savings Calculator"
         description="Sequential discount, BD VAT extract, percentage math, Bank EMI, DPS & Sanchaypatra calculator."

@@ -38,7 +38,7 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: 'Unicode ⇄ Bijoy',
         short_name: 'Bijoy',
-        url: '/tools/unicode-bijoy',
+        url: '/tools/bangla-text-tools?tab=bijoy',
       },
       {
         name: 'BDT to Words',

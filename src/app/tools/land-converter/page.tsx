@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   Box,
   Calculator,
@@ -33,6 +33,7 @@ import {
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
+import { TabQuerySync } from '@/components/ui/TabQuerySync';
 
 const CATEGORY_TABS: Array<{
   id: UnitCategoryId;
@@ -50,6 +51,16 @@ const CATEGORY_TABS: Array<{
 ];
 
 type GeneralCategoryId = Exclude<UnitCategoryId, 'land'>;
+
+const UNIT_CATEGORY_VALUES: readonly UnitCategoryId[] = [
+  'land',
+  'length',
+  'weight',
+  'volume',
+  'temperature',
+  'speed',
+  'data',
+];
 
 export default function UnitConverterPage() {
   const [activeCategory, setActiveCategory] = useState<UnitCategoryId>('land');
@@ -210,6 +221,13 @@ export default function UnitConverterPage() {
 
   return (
     <ToolPageContainer>
+      <Suspense fallback={null}>
+        <TabQuerySync
+          paramKey="tab"
+          validValues={UNIT_CATEGORY_VALUES}
+          onSync={setActiveCategory}
+        />
+      </Suspense>
       <ToolPageHeader
         title="All-in-One Unit Converter"
         description="Instant live conversion for BD Land Area (শতাংশ/কাঠা/বিঘা), Length (গজ/হাত), Weight & Gold (মণ/ভরি), Volume (CFT), Temperature, Speed & Data."
