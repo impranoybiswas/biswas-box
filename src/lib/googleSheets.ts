@@ -9,7 +9,8 @@ export type SheetTabName =
   | 'scratchpads'
   | 'user_preferences'
   | 'bdt_history'
-  | 'shared_files';
+  | 'shared_files'
+  | 'notepad_files';
 
 export const SHEET_SCHEMAS: Record<SheetTabName, string[]> = {
   users: ['id', 'name', 'email', 'image', 'emailVerified', 'createdAt', 'updatedAt'],
@@ -62,6 +63,15 @@ export const SHEET_SCHEMAS: Record<SheetTabName, string[]> = {
     'telegramFileId',
     'telegramMessageId',
     'downloadCount',
+    'createdAt',
+  ],
+  notepad_files: [
+    'fileId',
+    'userId',
+    'fileName',
+    'language',
+    'content',
+    'updatedAt',
     'createdAt',
   ],
 };

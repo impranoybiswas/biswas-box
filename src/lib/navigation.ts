@@ -4,6 +4,7 @@ import {
   Bookmark,
   Banknote,
   CalendarClock,
+  FileCode2,
   LandPlot,
   FileText,
   QrCode,
@@ -106,6 +107,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/bookmarks',
     description: 'Cloud bookmarks, folders, search & quick launch',
     icon: Bookmark,
+    category: 'Overview',
+  },
+  {
+    id: 'notepad',
+    label: 'Notepad',
+    shortLabel: 'Notepad',
+    href: '/tools/notepad',
+    description: 'Notepad++-style code editor, formatter & cloud notes',
+    icon: FileCode2,
     category: 'Overview',
   },
 

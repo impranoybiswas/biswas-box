@@ -746,7 +746,7 @@ export function CollageMaker({ isActive = true }: { isActive?: boolean }) {
           </div>
           <div className="space-y-1.5 max-w-md">
             <p className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              Drop 2–9+ photos to build your Collage (কোলাজ মেকার)
+              Drop Atleast 2 Photos to create a Collage
             </p>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
               Select multiple JPG, PNG, WebP or GIF images, or paste with Ctrl+V. Smart grids auto-adapt to your photo count.
