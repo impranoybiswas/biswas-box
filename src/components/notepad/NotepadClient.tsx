@@ -35,6 +35,7 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  Play,
   Plus,
   Replace,
   Save,
@@ -42,6 +43,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Terminal,
   Trash2,
   Type,
   WrapText,
@@ -65,6 +67,11 @@ import {
   type NotepadLanguage,
   type TextTransformMode,
 } from '@/utils/codeFormatter';
+import { NotepadTerminal } from '@/components/notepad/NotepadTerminal';
+import {
+  terminateJsWorker,
+  type VirtualWorkspaceFile,
+} from '@/utils/codeRunner';
 import {
   ToolPageContainer,
   ToolPageHeader,
@@ -199,6 +206,8 @@ export function NotepadClient() {
   const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [terminalOpen, setTerminalOpen] = useState<boolean>(false);
+  const [terminalRunSignal, setTerminalRunSignal] = useState<number>(0);
 
   // Find & Replace
   const [findOpen, setFindOpen] = useState<boolean>(false);
@@ -741,10 +750,72 @@ export function NotepadClient() {
     showToast('info', `Replaced ${matches.length} occurrence(s).`);
   };
 
+  const triggerRunInTerminal = useCallback(() => {
+    setTerminalOpen(true);
+    setTerminalRunSignal((prev) => prev + 1);
+  }, []);
+
+  const handleOpenFromTerminal = useCallback(
+    (targetName: string): boolean => {
+      const match = cloudFiles.find(
+        (f) => f.fileName.toLowerCase() === targetName.toLowerCase()
+      );
+      if (!match) return false;
+      handleSelectCloudFile(match);
+      return true;
+    },
+    [cloudFiles, handleSelectCloudFile]
+  );
+
+  const handleCreateFromTerminal = useCallback(
+    (newFileName: string) => {
+      if (!confirmDiscardIfNeeded()) return;
+      const cleanName = newFileName.trim() || 'untitled.txt';
+      const detectedLang = detectLanguageFromFilename(cleanName);
+      setActiveFileId(null);
+      setFileName(cleanName);
+      setLanguage(detectedLang);
+      setContent('');
+      setLastSavedSnapshot({
+        fileName: cleanName,
+        language: detectedLang,
+        content: '',
+      });
+      setLastSavedAt('');
+    },
+    [confirmDiscardIfNeeded]
+  );
+
+  const workspaceFilesForTerminal = useMemo<VirtualWorkspaceFile[]>(
+    () =>
+      cloudFiles.map((f) => ({
+        fileName: f.fileName,
+        language: f.language,
+        content: f.content,
+      })),
+    [cloudFiles]
+  );
+
   // Global Notepad++ style keyboard shortcuts
+  useEffect(() => {
+    return () => {
+      terminateJsWorker();
+    };
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === 'Enter') {
+        e.preventDefault();
+        triggerRunInTerminal();
+        return;
+      }
+      if (mod && (e.key === '`' || e.code === 'Backquote')) {
+        e.preventDefault();
+        setTerminalOpen((prev) => !prev);
+        return;
+      }
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
         void handleSave();
@@ -792,7 +863,7 @@ export function NotepadClient() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [findOpen, isFullscreen, handleFormat, handleSave]);
+  }, [findOpen, isFullscreen, handleFormat, handleSave, triggerRunInTerminal]);
 
   // Lock background scroll while Notepad is in fullscreen mode
   useEffect(() => {
@@ -983,7 +1054,7 @@ export function NotepadClient() {
     <ToolPageContainer>
       <ToolPageHeader
         title="Notepad"
-        description="Notepad++-style multi-language code editor, formatter & cloud-synced notes"
+        description="Simple Notepad with multi-language code editor, formatter, terminal & cloud-synced notes"
         actions={
           !isAuthPending && !isLoggedIn ? (
             <button
@@ -1061,7 +1132,7 @@ export function NotepadClient() {
             isFullscreen ? '' : 'rounded-t-2xl'
           } border-b p-2.5 sm:p-3 flex flex-col gap-2 transition-colors duration-200`}
         >
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
             {/* Left Group: Files + File Name + Language */}
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {/* Saved Files Dropdown */}
@@ -1188,7 +1259,7 @@ export function NotepadClient() {
                 value={fileName}
                 onChange={(e) => handleFileNameChange(e.target.value)}
                 placeholder="untitled.txt"
-                className={`h-9 min-w-0 flex-1 md:max-w-52 rounded-xl border px-2.5 text-xs font-medium focus:outline-none focus:border-emerald-500 ${ui.input}`}
+                className={`h-9 min-w-0 flex-1 lg:max-w-48 rounded-xl border px-2.5 text-xs font-medium focus:outline-none focus:border-emerald-500 ${ui.input}`}
               />
 
               {/* Language Selector */}
@@ -1207,8 +1278,30 @@ export function NotepadClient() {
             </div>
 
             {/* Right Group: Compact Icon-Only Actions (zero overlap on desktop & mobile) */}
-            <div className="flex items-center justify-between md:justify-end gap-1 sm:gap-1.5 shrink-0">
-              <div className="flex items-center gap-1 sm:gap-1.5">
+            <div className="flex items-center justify-between lg:justify-end gap-1.5 shrink-0">
+              <div className="flex items-center flex-wrap gap-1 sm:gap-1.5">
+                <button
+                  type="button"
+                  onClick={triggerRunInTerminal}
+                  title="Run code in Terminal (Ctrl+Enter)"
+                  aria-label="Run code in Terminal"
+                  className="inline-flex h-9 w-8 sm:w-9 items-center justify-center rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                >
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTerminalOpen((prev) => !prev)}
+                  title="Toggle Terminal (Ctrl+`)"
+                  aria-label="Toggle Terminal"
+                  className={`inline-flex h-9 w-8 sm:w-9 items-center justify-center rounded-xl border transition-all active:scale-[0.98] cursor-pointer shrink-0 ${
+                    terminalOpen ? ui.btnActive : ui.btn
+                  }`}
+                >
+                  <Terminal className="w-4 h-4 shrink-0" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => openFileInputRef.current?.click()}
@@ -1697,7 +1790,11 @@ export function NotepadClient() {
             if (droppedFile) void handleLoadLocalFile(droppedFile);
           }}
           className={`relative w-full overflow-hidden ${ui.canvas} ${
-            isFullscreen ? 'flex-1 min-h-0' : 'min-h-107.5 sm:min-h-135 h-[62vh] max-h-190'
+            isFullscreen
+              ? 'flex-1 min-h-0'
+              : terminalOpen
+                ? 'min-h-65 sm:min-h-80 h-[42vh] max-h-130'
+                : 'min-h-107.5 sm:min-h-135 h-[62vh] max-h-190'
           }`}
         >
           {!mounted ? (
@@ -1730,6 +1827,23 @@ export function NotepadClient() {
             </div>
           )}
         </div>
+
+        {/* MODERN INTERACTIVE TERMINAL DRAWER */}
+        <NotepadTerminal
+          isOpen={terminalOpen}
+          isEditorDark={isEditorDark}
+          isFullscreen={isFullscreen}
+          activeFileName={fileName}
+          activeLanguage={language}
+          activeContent={content}
+          workspaceFiles={workspaceFilesForTerminal}
+          runSignal={terminalRunSignal}
+          onClose={() => setTerminalOpen(false)}
+          onOpenWorkspaceFile={handleOpenFromTerminal}
+          onCreateWorkspaceFile={handleCreateFromTerminal}
+          onFormatActiveFile={() => handleFormat(false)}
+          onSetTheme={(t) => setNotepadTheme(t)}
+        />
 
         {/* CLASSIC NOTEPAD++ STATUS BAR */}
         <footer
