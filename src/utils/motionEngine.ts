@@ -496,10 +496,11 @@ export function renderMotionFrame(
   // 2. Layers
   for (const layer of project.layers) {
     const state = evaluateLayerAtTime(layer, time);
-    if (!state.active) continue;
+    const isSelected = Boolean(selectedLayerId && layer.id === selectedLayerId);
+    if (!state.active && !isSelected) continue;
 
     ctx.save();
-    ctx.globalAlpha = state.opacity / 100;
+    ctx.globalAlpha = state.active ? state.opacity / 100 : 0.25;
     ctx.translate(state.x * width, state.y * height);
     ctx.rotate((state.rotation * Math.PI) / 180);
     ctx.scale(state.scale, state.scale);
@@ -509,9 +510,18 @@ export function renderMotionFrame(
 
     if (layer.type === 'text') {
       const fullText = layer.text || '';
+      const segments =
+        typeof Intl !== 'undefined' && 'Segmenter' in Intl
+          ? Array.from(
+              new Intl.Segmenter('bn', { granularity: 'grapheme' }).segment(fullText),
+              (s) => s.segment
+            )
+          : Array.from(fullText);
       const visibleChars =
         state.charProgress < 1
-          ? fullText.slice(0, Math.max(0, Math.floor(fullText.length * state.charProgress)))
+          ? segments
+              .slice(0, Math.max(0, Math.floor(segments.length * state.charProgress)))
+              .join('')
           : fullText;
       const lines = (visibleChars || ' ').split(/\r?\n/);
       const fontPx = Math.max(10, layer.fontSize * refScale);
@@ -627,14 +637,36 @@ export function renderMotionFrame(
     }
 
     // Selection bounding box (preview only)
-    if (selectedLayerId && layer.id === selectedLayerId) {
+    if (isSelected) {
       ctx.save();
       ctx.globalAlpha = 1;
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 2.5 * refScale;
       ctx.setLineDash([8 * refScale, 6 * refScale]);
-      ctx.strokeRect(-boundsW / 2 - 8 * refScale, -boundsH / 2 - 8 * refScale, boundsW + 16 * refScale, boundsH + 16 * refScale);
+      const bx = -boundsW / 2 - 8 * refScale;
+      const by = -boundsH / 2 - 8 * refScale;
+      const bw = boundsW + 16 * refScale;
+      const bh = boundsH + 16 * refScale;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      // Corner indicator dots
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2 * refScale;
+      const corners: Array<[number, number]> = [
+        [bx, by],
+        [bx + bw, by],
+        [bx, by + bh],
+        [bx + bw, by + bh],
+      ];
+      for (const [cx, cy] of corners) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5 * refScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

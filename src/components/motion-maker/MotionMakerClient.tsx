@@ -2,6 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlignCenter,
+  AlignHorizontalJustifyCenter,
+  AlignLeft,
+  AlignRight,
+  AlignVerticalJustifyCenter,
   ArrowDown,
   ArrowUp,
   Copy,
@@ -14,14 +19,19 @@ import {
   ImagePlus,
   Layers,
   Lock,
+  Move,
+  Palette,
   Pencil,
+  Redo2,
+  RotateCcw,
   Shapes,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   Type,
+  Undo2,
   Unlock,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import { ToolButton, ToolPageContainer, ToolPageHeader } from '@/components/ui/ToolUI';
 import { MotionTimeline } from './MotionTimeline';
@@ -59,18 +69,26 @@ const STORAGE_KEY = 'biswas-box-motion-maker-draft-v1';
 
 const DEFAULT_PROJECT: MotionProject = createStarterTemplate('title-intro');
 
+type InspectorTab = 'transform' | 'animate' | 'style';
+type MobileStudioTab = 'layers' | 'transform' | 'animate' | 'style';
+
 export function MotionMakerClient() {
   const [project, setProject] = useState<MotionProject>(DEFAULT_PROJECT);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(
     DEFAULT_PROJECT.layers[0]?.id ?? null
   );
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(1.0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
   const [activeEasing, setActiveEasing] = useState<EasingType>('ease-out');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('transform');
+  const [mobileTab, setMobileTab] = useState<MobileStudioTab>('layers');
   const [showExportModal, setShowExportModal] = useState(false);
-  const [mobilePanel, setMobilePanel] = useState<'none' | 'layers' | 'inspector'>('none');
   const [renamingId, setRenamingId] = useState<string | null>(null);
+
+  // Undo / Redo history
+  const [history, setHistory] = useState<MotionProject[]>([DEFAULT_PROJECT]);
+  const [historyIdx, setHistoryIdx] = useState(0);
 
   const [imageCache, setImageCache] = useState<Map<string, HTMLImageElement>>(
     () => new Map()
@@ -95,6 +113,32 @@ export function MotionMakerClient() {
     return `${prefix}-${idCounterRef.current}`;
   }, []);
 
+  const pushHistory = useCallback(
+    (nextProj: MotionProject) => {
+      setHistory((prev) => {
+        const sliced = prev.slice(0, historyIdx + 1);
+        const updated = [...sliced, nextProj].slice(-30);
+        setHistoryIdx(updated.length - 1);
+        return updated;
+      });
+    },
+    [historyIdx]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (historyIdx <= 0) return;
+    const next = historyIdx - 1;
+    setHistoryIdx(next);
+    setProject(history[next]);
+  }, [history, historyIdx]);
+
+  const handleRedo = useCallback(() => {
+    if (historyIdx >= history.length - 1) return;
+    const next = historyIdx + 1;
+    setHistoryIdx(next);
+    setProject(history[next]);
+  }, [history, historyIdx]);
+
   // Hydration-safe localStorage draft restore
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -105,6 +149,8 @@ export function MotionMakerClient() {
           if (parsed && Array.isArray(parsed.layers) && parsed.aspectRatio) {
             setProject(parsed);
             setSelectedLayerId(parsed.layers[0]?.id ?? null);
+            setHistory([parsed]);
+            setHistoryIdx(0);
           }
         }
       } catch {
@@ -132,27 +178,32 @@ export function MotionMakerClient() {
     };
   }, []);
 
-  // Spacebar Play/Pause shortcut
+  // Keyboard shortcuts: Space (Play/Pause), Ctrl+Z / Ctrl+Shift+Z (Undo/Redo)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' && e.key !== ' ') return;
       const target = e.target as HTMLElement | null;
-      if (
+      const inInput =
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
-          target.tagName === 'BUTTON' ||
-          target.isContentEditable)
-      ) {
+          target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
         return;
       }
-      e.preventDefault();
-      setIsPlaying((prev) => !prev);
+
+      if ((e.code === 'Space' || e.key === ' ') && !inInput && target?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        setIsPlaying((prev) => !prev);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [handleUndo, handleRedo]);
 
   // Playback loop via requestAnimationFrame
   useEffect(() => {
@@ -179,14 +230,13 @@ export function MotionMakerClient() {
     return () => cancelAnimationFrame(rafId);
   }, [isPlaying, loop, project.duration]);
 
-  // Render Canvas Stage whenever project, currentTime, or selectedLayerId changes
+  // Render Canvas Stage
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ratio = ASPECT_RATIOS[project.aspectRatio];
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // Compute preview backing resolution
     const maxPreview = 720;
     const scale = Math.min(maxPreview / ratio.w1080, maxPreview / ratio.h1080);
     const cssW = Math.round(ratio.w1080 * scale);
@@ -222,47 +272,48 @@ export function MotionMakerClient() {
   );
 
   const updateLayer = useCallback(
-    (id: string, patch: Partial<MotionLayer>) => {
-      setProject((prev) => ({
-        ...prev,
-        layers: prev.layers.map((l) =>
-          l.id === id ? ({ ...l, ...patch } as MotionLayer) : l
-        ),
-      }));
+    (id: string, patch: Partial<MotionLayer>, commit = false) => {
+      setProject((prev) => {
+        const next = {
+          ...prev,
+          layers: prev.layers.map((l) =>
+            l.id === id ? ({ ...l, ...patch } as MotionLayer) : l
+          ),
+        };
+        if (commit) pushHistory(next);
+        return next;
+      });
     },
-    []
+    [pushHistory]
   );
 
   const setOrUpdateAnimatableValue = useCallback(
-    (layer: MotionLayer, prop: AnimatableProperty, nextValue: number) => {
+    (layer: MotionLayer, prop: AnimatableProperty, nextValue: number, commit = false) => {
       const kfs = layer.keyframes[prop];
       if (kfs.length > 0) {
         const roundedTime = Number(currentTime.toFixed(2));
         const existingIdx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
-        let nextKfs: Keyframe[];
-        if (existingIdx >= 0) {
-          nextKfs = kfs.map((k, idx) =>
-            idx === existingIdx ? { ...k, value: nextValue, easing: activeEasing } : k
-          );
-        } else {
-          nextKfs = [
-            ...kfs,
-            {
-              id: `kf-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-              time: roundedTime,
-              value: nextValue,
-              easing: activeEasing,
-            },
-          ].sort((a, b) => a.time - b.time);
-        }
-        updateLayer(layer.id, {
-          keyframes: { ...layer.keyframes, [prop]: nextKfs },
-        });
+        const nextKfs: Keyframe[] =
+          existingIdx >= 0
+            ? kfs.map((k, idx) =>
+                idx === existingIdx ? { ...k, value: nextValue, easing: activeEasing } : k
+              )
+            : [
+                ...kfs,
+                {
+                  id: nextUid('kf'),
+                  time: roundedTime,
+                  value: nextValue,
+                  easing: activeEasing,
+                },
+              ].sort((a, b) => a.time - b.time);
+
+        updateLayer(layer.id, { keyframes: { ...layer.keyframes, [prop]: nextKfs } }, commit);
       } else {
-        updateLayer(layer.id, { [prop]: nextValue } as Partial<MotionLayer>);
+        updateLayer(layer.id, { [prop]: nextValue } as Partial<MotionLayer>, commit);
       }
     },
-    [currentTime, activeEasing, updateLayer]
+    [currentTime, activeEasing, nextUid, updateLayer]
   );
 
   const toggleKeyframeAtPlayhead = useCallback(
@@ -271,35 +322,29 @@ export function MotionMakerClient() {
       const kfs = layer.keyframes[prop];
       const existingIdx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
 
-      let nextKfs: Keyframe[];
-      if (existingIdx >= 0) {
-        nextKfs = kfs.filter((_, idx) => idx !== existingIdx);
-      } else {
-        nextKfs = [
-          ...kfs,
-          {
-            id: nextUid('kf'),
-            time: roundedTime,
-            value: currentVal,
-            easing: activeEasing,
-          },
-        ].sort((a, b) => a.time - b.time);
-      }
+      const nextKfs: Keyframe[] =
+        existingIdx >= 0
+          ? kfs.filter((_, idx) => idx !== existingIdx)
+          : [
+              ...kfs,
+              {
+                id: nextUid('kf'),
+                time: roundedTime,
+                value: currentVal,
+                easing: activeEasing,
+              },
+            ].sort((a, b) => a.time - b.time);
 
-      updateLayer(layer.id, {
-        keyframes: { ...layer.keyframes, [prop]: nextKfs },
-      });
+      updateLayer(layer.id, { keyframes: { ...layer.keyframes, [prop]: nextKfs } }, true);
     },
     [currentTime, activeEasing, nextUid, updateLayer]
   );
 
-  const hasKeyframeAtPlayhead = (layer: MotionLayer, prop: AnimatableProperty): boolean => {
-    return layer.keyframes[prop].some((k) => Math.abs(k.time - currentTime) < 0.04);
-  };
+  const hasKeyframeAtPlayhead = (layer: MotionLayer, prop: AnimatableProperty): boolean =>
+    layer.keyframes[prop].some((k) => Math.abs(k.time - currentTime) < 0.04);
 
-  // Add Layer Handlers
   const handleAddTextLayer = () => {
-    const id = `text-${Date.now()}`;
+    const id = nextUid('text');
     const layer: TextMotionLayer = {
       id,
       type: 'text',
@@ -330,12 +375,15 @@ export function MotionMakerClient() {
       align: 'center',
       inPreset: 'fade-in',
     };
-    setProject((prev) => ({ ...prev, layers: [...prev.layers, layer] }));
+    const nextProj = { ...project, layers: [...project.layers, layer] };
+    setProject(nextProj);
+    pushHistory(nextProj);
     setSelectedLayerId(id);
+    if (currentTime < 0.5) setCurrentTime(Math.min(project.duration, 0.9));
   };
 
   const handleAddShapeLayer = (shape: MotionShapeKind = 'rect') => {
-    const id = `shape-${Date.now()}`;
+    const id = nextUid('shape');
     const layer: ShapeMotionLayer = {
       id,
       type: 'shape',
@@ -362,8 +410,11 @@ export function MotionMakerClient() {
       cornerRadius: 20,
       inPreset: 'scale-pop',
     };
-    setProject((prev) => ({ ...prev, layers: [...prev.layers, layer] }));
+    const nextProj = { ...project, layers: [...project.layers, layer] };
+    setProject(nextProj);
+    pushHistory(nextProj);
     setSelectedLayerId(id);
+    if (currentTime < 0.5) setCurrentTime(Math.min(project.duration, 0.9));
   };
 
   const loadImageCached = (file: File): Promise<{ url: string; img: HTMLImageElement }> => {
@@ -392,7 +443,7 @@ export function MotionMakerClient() {
     try {
       const { url, img } = await loadImageCached(file);
       const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
-      const id = `img-${Date.now()}`;
+      const id = nextUid('img');
       const layer: ImageMotionLayer = {
         id,
         type: 'image',
@@ -415,26 +466,30 @@ export function MotionMakerClient() {
         height: Math.max(0.08, Math.min(0.65, 0.35 * aspect)),
         inPreset: 'fade',
       };
-      setProject((prev) => ({ ...prev, layers: [...prev.layers, layer] }));
+      const nextProj = { ...project, layers: [...project.layers, layer] };
+      setProject(nextProj);
+      pushHistory(nextProj);
       setSelectedLayerId(id);
+      if (currentTime < 0.5) setCurrentTime(Math.min(project.duration, 0.9));
     } catch {
-      // Ignore invalid image
+      // Ignore
     }
   };
 
   const handleBgImageUpload = async (file: File) => {
     try {
       const { url } = await loadImageCached(file);
-      setProject((prev) => ({
-        ...prev,
-        background: { ...prev.background, type: 'image', imageUrl: url },
-      }));
+      const nextProj: MotionProject = {
+        ...project,
+        background: { ...project.background, type: 'image', imageUrl: url },
+      };
+      setProject(nextProj);
+      pushHistory(nextProj);
     } catch {
       // Ignore
     }
   };
 
-  // Stage pointer interaction (select & drag to reposition)
   const handleStagePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -476,45 +531,43 @@ export function MotionMakerClient() {
     const nextX = Number(Math.max(0.02, Math.min(0.98, drag.origX + dx)).toFixed(3));
     const nextY = Number(Math.max(0.02, Math.min(0.98, drag.origY + dy)).toFixed(3));
 
-    const layer = project.layers.find((l) => l.id === drag.layerId);
-    if (!layer) return;
-
-    setOrUpdateAnimatableValue(layer, 'x', nextX);
-    // Also update y cleanly in the same state if needed:
     setProject((prev) => ({
       ...prev,
       layers: prev.layers.map((l) => {
         if (l.id !== drag.layerId) return l;
-        const kfsY = l.keyframes.y;
-        if (kfsY.length > 0) {
-          const roundedTime = Number(currentTime.toFixed(2));
-          const existingIdx = kfsY.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
-          const nextKfsY =
-            existingIdx >= 0
-              ? kfsY.map((k, idx) =>
-                  idx === existingIdx ? { ...k, value: nextY, easing: activeEasing } : k
-                )
-              : [
-                  ...kfsY,
-                  {
-                    id: `kf-y-${Date.now()}`,
-                    time: roundedTime,
-                    value: nextY,
-                    easing: activeEasing,
-                  },
-                ].sort((a, b) => a.time - b.time);
-          return { ...l, keyframes: { ...l.keyframes, y: nextKfsY } };
-        }
-        return { ...l, y: nextY };
+        const roundedTime = Number(currentTime.toFixed(2));
+        const updateProp = (prop: 'x' | 'y', val: number) => {
+          const kfs = l.keyframes[prop];
+          if (kfs.length === 0) return null;
+          const idx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
+          return idx >= 0
+            ? kfs.map((k, i) => (i === idx ? { ...k, value: val, easing: activeEasing } : k))
+            : [...kfs, { id: nextUid('kf'), time: roundedTime, value: val, easing: activeEasing }].sort(
+                (a, b) => a.time - b.time
+              );
+        };
+        const nextKfsX = updateProp('x', nextX);
+        const nextKfsY = updateProp('y', nextY);
+        return {
+          ...l,
+          x: nextKfsX ? l.x : nextX,
+          y: nextKfsY ? l.y : nextY,
+          keyframes: {
+            ...l.keyframes,
+            x: nextKfsX ?? l.keyframes.x,
+            y: nextKfsY ?? l.keyframes.y,
+          },
+        };
       }),
     }));
   };
 
   const handleStagePointerUp = () => {
+    if (!stageDragRef.current) return;
     stageDragRef.current = null;
+    pushHistory(project);
   };
 
-  // Layer list actions
   const handleMoveLayer = (id: string, dir: 'up' | 'down') => {
     const idx = project.layers.findIndex((l) => l.id === id);
     if (idx === -1) return;
@@ -522,7 +575,9 @@ export function MotionMakerClient() {
     if (target < 0 || target >= project.layers.length) return;
     const copy = [...project.layers];
     [copy[idx], copy[target]] = [copy[target], copy[idx]];
-    setProject((prev) => ({ ...prev, layers: copy }));
+    const nextProj = { ...project, layers: copy };
+    setProject(nextProj);
+    pushHistory(nextProj);
   };
 
   const handleDuplicateLayer = (id: string) => {
@@ -530,7 +585,7 @@ export function MotionMakerClient() {
     if (!orig) return;
     const copy: MotionLayer = {
       ...orig,
-      id: `${orig.id}-copy-${Date.now()}`,
+      id: nextUid(orig.type),
       name: `${orig.name} Copy`,
       x: Math.min(0.92, orig.x + 0.05),
       y: Math.min(0.92, orig.y + 0.05),
@@ -542,23 +597,28 @@ export function MotionMakerClient() {
         opacity: [...orig.keyframes.opacity],
       },
     };
-    setProject((prev) => ({ ...prev, layers: [...prev.layers, copy] }));
+    const nextProj = { ...project, layers: [...project.layers, copy] };
+    setProject(nextProj);
+    pushHistory(nextProj);
     setSelectedLayerId(copy.id);
   };
 
   const handleDeleteLayer = (id: string) => {
-    setProject((prev) => ({
-      ...prev,
-      layers: prev.layers.filter((l) => l.id !== id),
-    }));
+    const nextProj = {
+      ...project,
+      layers: project.layers.filter((l) => l.id !== id),
+    };
+    setProject(nextProj);
+    pushHistory(nextProj);
     if (selectedLayerId === id) setSelectedLayerId(null);
   };
 
   const handleLoadTemplate = (kind: 'title-intro' | 'bangla-quote' | 'promo-badge') => {
     const tpl = createStarterTemplate(kind);
     setProject(tpl);
+    pushHistory(tpl);
     setSelectedLayerId(tpl.layers[0]?.id ?? null);
-    setCurrentTime(0);
+    setCurrentTime(1.0);
     setIsPlaying(false);
   };
 
@@ -582,8 +642,9 @@ export function MotionMakerClient() {
       const parsed = JSON.parse(text) as MotionProject;
       if (parsed && Array.isArray(parsed.layers) && parsed.aspectRatio) {
         setProject(parsed);
+        pushHistory(parsed);
         setSelectedLayerId(parsed.layers[0]?.id ?? null);
-        setCurrentTime(0);
+        setCurrentTime(1.0);
         setIsPlaying(false);
       }
     } catch {
@@ -593,6 +654,919 @@ export function MotionMakerClient() {
 
   const ratioMeta = ASPECT_RATIOS[project.aspectRatio];
 
+  // Shared Inspector Content rendered in right pane (desktop) or mobile tab
+  const renderInspectorContent = (tabToRender: InspectorTab) => {
+    if (!selectedLayer || !evaluatedSelected) {
+      return (
+        <div className="py-10 text-center text-xs text-slate-400 dark:text-zinc-500">
+          Tap any layer on the canvas or in the Layers list to edit it.
+        </div>
+      );
+    }
+
+    if (tabToRender === 'transform') {
+      return (
+        <div className="space-y-3 text-xs">
+          {/* Quick Align & Easing */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-zinc-800">
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setOrUpdateAnimatableValue(selectedLayer, 'x', 0.5, true)}
+                title="Center Horizontally"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 hover:border-emerald-400 cursor-pointer"
+              >
+                <AlignHorizontalJustifyCenter className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrUpdateAnimatableValue(selectedLayer, 'y', 0.5, true)}
+                title="Center Vertically"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 hover:border-emerald-400 cursor-pointer"
+              >
+                <AlignVerticalJustifyCenter className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <select
+              aria-label="Keyframe easing curve"
+              value={activeEasing}
+              onChange={(e) => setActiveEasing(e.target.value as EasingType)}
+              className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-zinc-200 cursor-pointer"
+            >
+              {EASING_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  Easing: {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(
+            [
+              {
+                prop: 'x' as AnimatableProperty,
+                label: 'Position X',
+                value: evaluatedSelected.x,
+                display: `${Math.round(evaluatedSelected.x * 100)}%`,
+                min: 0,
+                max: 1,
+                step: 0.01,
+              },
+              {
+                prop: 'y' as AnimatableProperty,
+                label: 'Position Y',
+                value: evaluatedSelected.y,
+                display: `${Math.round(evaluatedSelected.y * 100)}%`,
+                min: 0,
+                max: 1,
+                step: 0.01,
+              },
+              {
+                prop: 'scale' as AnimatableProperty,
+                label: 'Scale',
+                value: evaluatedSelected.scale,
+                display: `${evaluatedSelected.scale.toFixed(2)}×`,
+                min: 0.1,
+                max: 3,
+                step: 0.05,
+              },
+              {
+                prop: 'rotation' as AnimatableProperty,
+                label: 'Rotation',
+                value: evaluatedSelected.rotation,
+                display: `${Math.round(evaluatedSelected.rotation)}°`,
+                min: -180,
+                max: 180,
+                step: 1,
+              },
+              {
+                prop: 'opacity' as AnimatableProperty,
+                label: 'Opacity',
+                value: evaluatedSelected.opacity,
+                display: `${Math.round(evaluatedSelected.opacity)}%`,
+                min: 0,
+                max: 100,
+                step: 1,
+              },
+            ] as const
+          ).map((item) => {
+            const hasKf = hasKeyframeAtPlayhead(selectedLayer, item.prop);
+            const totalKfs = selectedLayer.keyframes[item.prop].length;
+            return (
+              <div key={item.prop} className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-600 dark:text-zinc-300 font-medium">
+                    {item.label}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                      {item.display}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleKeyframeAtPlayhead(selectedLayer, item.prop, item.value)
+                      }
+                      title={hasKf ? 'Remove keyframe' : 'Add keyframe at playhead'}
+                      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-mono border transition cursor-pointer ${
+                        hasKf
+                          ? 'border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300'
+                          : totalKfs > 0
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            : 'border-slate-200 dark:border-zinc-800 text-slate-400 hover:text-amber-500'
+                      }`}
+                    >
+                      <Diamond className="w-2.5 h-2.5 fill-current" />
+                      {totalKfs > 0 && <span>{totalKfs}</span>}
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={item.min}
+                  max={item.max}
+                  step={item.step}
+                  value={item.value}
+                  onChange={(e) =>
+                    setOrUpdateAnimatableValue(
+                      selectedLayer,
+                      item.prop,
+                      Number(e.target.value)
+                    )
+                  }
+                  onMouseUp={() => pushHistory(project)}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    if (tabToRender === 'animate') {
+      return (
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                In Animation
+              </span>
+              {selectedLayer.type === 'text' ? (
+                <select
+                  value={selectedLayer.inPreset}
+                  onChange={(e) =>
+                    updateLayer(
+                      selectedLayer.id,
+                      { inPreset: e.target.value as TextInPreset },
+                      true
+                    )
+                  }
+                  className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-2 text-xs cursor-pointer"
+                >
+                  {TEXT_IN_PRESETS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <select
+                  value={selectedLayer.inPreset}
+                  onChange={(e) =>
+                    updateLayer(
+                      selectedLayer.id,
+                      { inPreset: e.target.value as ShapeInPreset },
+                      true
+                    )
+                  }
+                  className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-2 text-xs cursor-pointer"
+                >
+                  {SHAPE_IN_PRESETS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                In Duration ({selectedLayer.inDuration.toFixed(1)}s)
+              </span>
+              <input
+                type="range"
+                min={0.3}
+                max={2.0}
+                step={0.1}
+                value={selectedLayer.inDuration}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, {
+                    inDuration: Number(e.target.value),
+                  })
+                }
+                onMouseUp={() => pushHistory(project)}
+                className="w-full accent-emerald-600 cursor-pointer mt-2.5"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Exit Animation
+              </span>
+              <select
+                value={selectedLayer.outPreset}
+                onChange={(e) =>
+                  updateLayer(
+                    selectedLayer.id,
+                    { outPreset: e.target.value as ExitPreset },
+                    true
+                  )
+                }
+                className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-2 text-xs cursor-pointer"
+              >
+                {EXIT_PRESETS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Out Duration ({selectedLayer.outDuration.toFixed(1)}s)
+              </span>
+              <input
+                type="range"
+                min={0.3}
+                max={2.0}
+                step={0.1}
+                value={selectedLayer.outDuration}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, {
+                    outDuration: Number(e.target.value),
+                  })
+                }
+                onMouseUp={() => pushHistory(project)}
+                className="w-full accent-emerald-600 cursor-pointer mt-2.5"
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              updateLayer(
+                selectedLayer.id,
+                { keyframes: createEmptyKeyframes() },
+                true
+              )
+            }
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:border-rose-400 hover:text-rose-500 transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Clear All Keyframes on Layer</span>
+          </button>
+        </div>
+      );
+    }
+
+    // Style Tab
+    if (selectedLayer.type === 'text') {
+      return (
+        <div className="space-y-3 text-xs">
+          <textarea
+            rows={2}
+            value={selectedLayer.text}
+            onChange={(e) => updateLayer(selectedLayer.id, { text: e.target.value })}
+            onBlur={() => pushHistory(project)}
+            placeholder="Type Bangla or English text..."
+            className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-2.5 text-xs focus:border-emerald-500 focus:outline-none"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={selectedLayer.fontFamily}
+              onChange={(e) =>
+                updateLayer(
+                  selectedLayer.id,
+                  { fontFamily: e.target.value as MotionFontFamily },
+                  true
+                )
+              }
+              className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1.5 text-xs cursor-pointer"
+            >
+              {MOTION_FONTS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  updateLayer(
+                    selectedLayer.id,
+                    {
+                      fontWeight:
+                        selectedLayer.fontWeight === 'bold' ? 'normal' : 'bold',
+                    },
+                    true
+                  )
+                }
+                className={`flex-1 rounded-lg border py-1.5 font-bold cursor-pointer ${
+                  selectedLayer.fontWeight === 'bold'
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800'
+                }`}
+              >
+                B
+              </button>
+              <button
+                type="button"
+                onClick={() => updateLayer(selectedLayer.id, { align: 'left' }, true)}
+                className={`p-1.5 rounded-lg border cursor-pointer ${
+                  selectedLayer.align === 'left'
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800'
+                }`}
+              >
+                <AlignLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => updateLayer(selectedLayer.id, { align: 'center' }, true)}
+                className={`p-1.5 rounded-lg border cursor-pointer ${
+                  selectedLayer.align === 'center'
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800'
+                }`}
+              >
+                <AlignCenter className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => updateLayer(selectedLayer.id, { align: 'right' }, true)}
+                className={`p-1.5 rounded-lg border cursor-pointer ${
+                  selectedLayer.align === 'right'
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800'
+                }`}
+              >
+                <AlignRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 items-center">
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Size ({selectedLayer.fontSize}px)
+              </span>
+              <input
+                type="range"
+                min={18}
+                max={220}
+                value={selectedLayer.fontSize}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })
+                }
+                onMouseUp={() => pushHistory(project)}
+                className="w-full accent-emerald-600 cursor-pointer"
+              />
+            </label>
+
+            <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
+              <span>Color</span>
+              <input
+                type="color"
+                value={selectedLayer.color}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, { color: e.target.value }, true)
+                }
+                className="h-5 w-7 rounded cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Spacing ({selectedLayer.letterSpacing}px)
+              </span>
+              <input
+                type="range"
+                min={-4}
+                max={24}
+                value={selectedLayer.letterSpacing}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, {
+                    letterSpacing: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-emerald-600 cursor-pointer"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Line Height ({selectedLayer.lineHeight.toFixed(2)})
+              </span>
+              <input
+                type="range"
+                min={0.9}
+                max={2.2}
+                step={0.05}
+                value={selectedLayer.lineHeight}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, {
+                    lineHeight: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-emerald-600 cursor-pointer"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedLayer.hasShadow}
+                onChange={(e) =>
+                  updateLayer(
+                    selectedLayer.id,
+                    { hasShadow: e.target.checked },
+                    true
+                  )
+                }
+                className="rounded text-emerald-600"
+              />
+              <span>Shadow</span>
+            </label>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">Stroke:</span>
+              <input
+                type="range"
+                min={0}
+                max={12}
+                value={selectedLayer.strokeWidth}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, {
+                    strokeWidth: Number(e.target.value),
+                  })
+                }
+                className="w-16 accent-emerald-600 cursor-pointer"
+              />
+              <input
+                type="color"
+                value={selectedLayer.strokeColor}
+                onChange={(e) =>
+                  updateLayer(
+                    selectedLayer.id,
+                    { strokeColor: e.target.value },
+                    true
+                  )
+                }
+                className="h-5 w-6 rounded cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedLayer.type === 'shape') {
+      return (
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              ['rect', 'circle', 'triangle', 'star', 'line', 'arrow'] as MotionShapeKind[]
+            ).map((sk) => (
+              <button
+                key={sk}
+                type="button"
+                onClick={() => updateLayer(selectedLayer.id, { shape: sk }, true)}
+                className={`rounded-lg border py-1.5 capitalize text-[11px] font-medium cursor-pointer ${
+                  selectedLayer.shape === sk
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800'
+                }`}
+              >
+                {sk}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Width ({Math.round(selectedLayer.width * 100)}%)
+              </span>
+              <input
+                type="range"
+                min={0.05}
+                max={0.95}
+                step={0.01}
+                value={selectedLayer.width}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, { width: Number(e.target.value) })
+                }
+                onMouseUp={() => pushHistory(project)}
+                className="w-full accent-emerald-600 cursor-pointer"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Height ({Math.round(selectedLayer.height * 100)}%)
+              </span>
+              <input
+                type="range"
+                min={0.02}
+                max={0.95}
+                step={0.01}
+                value={selectedLayer.height}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, { height: Number(e.target.value) })
+                }
+                onMouseUp={() => pushHistory(project)}
+                className="w-full accent-emerald-600 cursor-pointer"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
+              <span>Fill</span>
+              <input
+                type="color"
+                value={selectedLayer.fillColor}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, { fillColor: e.target.value }, true)
+                }
+                className="h-5 w-7 rounded cursor-pointer"
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
+              <span>Stroke</span>
+              <input
+                type="color"
+                value={selectedLayer.strokeColor}
+                onChange={(e) =>
+                  updateLayer(
+                    selectedLayer.id,
+                    { strokeColor: e.target.value },
+                    true
+                  )
+                }
+                className="h-5 w-7 rounded cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Stroke ({selectedLayer.strokeWidth}px)
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={20}
+                value={selectedLayer.strokeWidth}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, {
+                    strokeWidth: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-emerald-600 cursor-pointer"
+              />
+            </label>
+
+            {selectedLayer.shape === 'rect' && (
+              <label className="space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Radius ({selectedLayer.cornerRadius}px)
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={selectedLayer.cornerRadius}
+                  onChange={(e) =>
+                    updateLayer(selectedLayer.id, {
+                      cornerRadius: Number(e.target.value),
+                    })
+                  }
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+              </label>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // Image Layer Style
+    return (
+      <div className="space-y-3 text-xs">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1">
+            <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+              Width ({Math.round(selectedLayer.width * 100)}%)
+            </span>
+            <input
+              type="range"
+              min={0.05}
+              max={1.0}
+              step={0.01}
+              value={selectedLayer.width}
+              onChange={(e) =>
+                updateLayer(selectedLayer.id, { width: Number(e.target.value) })
+              }
+              className="w-full accent-emerald-600 cursor-pointer"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+              Height ({Math.round(selectedLayer.height * 100)}%)
+            </span>
+            <input
+              type="range"
+              min={0.05}
+              max={1.0}
+              step={0.01}
+              value={selectedLayer.height}
+              onChange={(e) =>
+                updateLayer(selectedLayer.id, { height: Number(e.target.value) })
+              }
+              className="w-full accent-emerald-600 cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+    );
+  };
+
+  // Shared Layers & Background Panel
+  const renderLayersAndBg = () => (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          onClick={handleAddTextLayer}
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+        >
+          <Type className="w-3.5 h-3.5" />
+          <span>+ Text</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleAddShapeLayer('rect')}
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400/70 cursor-pointer"
+        >
+          <Shapes className="w-3.5 h-3.5" />
+          <span>+ Shape</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => layerImageInputRef.current?.click()}
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400/70 cursor-pointer"
+        >
+          <ImagePlus className="w-3.5 h-3.5" />
+          <span>+ Image</span>
+        </button>
+        <input
+          ref={layerImageInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleAddImageLayer(f);
+            e.target.value = '';
+          }}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+          Layers ({project.layers.length})
+        </div>
+
+        <div className="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
+          {[...project.layers].reverse().map((layer) => {
+            const active = layer.id === selectedLayerId;
+            return (
+              <div
+                key={layer.id}
+                onClick={() => setSelectedLayerId(layer.id)}
+                className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs transition cursor-pointer ${
+                  active
+                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                    : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 text-slate-700 dark:text-zinc-200'
+                }`}
+              >
+                {renamingId === layer.id ? (
+                  <input
+                    type="text"
+                    autoFocus
+                    value={layer.name}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
+                    onBlur={() => setRenamingId(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === 'Escape') setRenamingId(null);
+                    }}
+                    className="w-full rounded border border-emerald-500 bg-white dark:bg-zinc-900 px-1.5 py-0.5 text-xs"
+                  />
+                ) : (
+                  <span className="truncate font-medium">{layer.name}</span>
+                )}
+
+                <div
+                  className="flex items-center gap-0.5 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRenamingId(layer.id)}
+                    title="Rename"
+                    className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3 opacity-60" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateLayer(layer.id, { visible: !layer.visible }, true)}
+                    title={layer.visible ? 'Hide' : 'Show'}
+                    className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    {layer.visible ? (
+                      <Eye className="w-3 h-3" />
+                    ) : (
+                      <EyeOff className="w-3 h-3 opacity-40" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateLayer(layer.id, { locked: !layer.locked }, true)}
+                    title={layer.locked ? 'Unlock' : 'Lock'}
+                    className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    {layer.locked ? (
+                      <Lock className="w-3 h-3 text-amber-500" />
+                    ) : (
+                      <Unlock className="w-3 h-3 opacity-50" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMoveLayer(layer.id, 'up')}
+                    title="Move Up"
+                    className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <ArrowUp className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMoveLayer(layer.id, 'down')}
+                    title="Move Down"
+                    className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <ArrowDown className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateLayer(layer.id)}
+                    title="Duplicate"
+                    className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLayer(layer.id)}
+                    title="Delete"
+                    className="p-1 rounded text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950/40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Canvas Background */}
+      <div className="pt-3 border-t border-slate-200/80 dark:border-zinc-800/80 space-y-2.5 text-xs">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+          Canvas Background
+        </div>
+
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60">
+          {(['solid', 'gradient', 'image'] as const).map((bgType) => (
+            <button
+              key={bgType}
+              type="button"
+              onClick={() => {
+                if (bgType === 'image' && !project.background.imageUrl) {
+                  bgImageInputRef.current?.click();
+                } else {
+                  setProject((prev) => ({
+                    ...prev,
+                    background: { ...prev.background, type: bgType },
+                  }));
+                }
+              }}
+              className={`rounded-lg py-1.5 capitalize font-medium cursor-pointer ${
+                project.background.type === bgType
+                  ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                  : 'text-slate-500 dark:text-zinc-400'
+              }`}
+            >
+              {bgType}
+            </button>
+          ))}
+        </div>
+
+        <input
+          ref={bgImageInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleBgImageUpload(f);
+            e.target.value = '';
+          }}
+        />
+
+        {project.background.type === 'solid' && (
+          <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-1.5">
+            <span className="text-slate-600 dark:text-zinc-300">Fill Color</span>
+            <input
+              type="color"
+              value={project.background.color}
+              onChange={(e) =>
+                setProject((prev) => ({
+                  ...prev,
+                  background: { ...prev.background, color: e.target.value },
+                }))
+              }
+              className="h-6 w-9 rounded cursor-pointer"
+            />
+          </div>
+        )}
+
+        {project.background.type === 'gradient' && (
+          <div className="grid grid-cols-5 gap-1.5">
+            {GRADIENT_PRESETS.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                title={g.label}
+                onClick={() =>
+                  setProject((prev) => ({
+                    ...prev,
+                    background: { ...prev.background, gradientId: g.id },
+                  }))
+                }
+                style={{
+                  background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]})`,
+                }}
+                className={`h-8 rounded-lg border cursor-pointer ${
+                  project.background.gradientId === g.id
+                    ? 'ring-2 ring-emerald-500 border-white'
+                    : 'border-slate-300 dark:border-zinc-700'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        {project.background.type === 'image' && (
+          <button
+            type="button"
+            onClick={() => bgImageInputRef.current?.click()}
+            className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 py-2 font-medium text-slate-700 dark:text-zinc-200 hover:border-emerald-400 cursor-pointer"
+          >
+            {project.background.imageUrl
+              ? 'Change Background Image'
+              : 'Upload Background Image'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <ToolPageContainer className="max-w-7xl space-y-4">
       <ToolPageHeader
@@ -600,6 +1574,29 @@ export function MotionMakerClient() {
         description="100% browser-based keyframe motion graphics studio — animate Bangla & English text, shapes, and logos & export MP4/WebM."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={historyIdx <= 0}
+                title="Undo (Ctrl+Z)"
+                aria-label="Undo"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 disabled:opacity-40 cursor-pointer"
+              >
+                <Undo2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={historyIdx >= history.length - 1}
+                title="Redo (Ctrl+Shift+Z)"
+                aria-label="Redo"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 disabled:opacity-40 cursor-pointer"
+              >
+                <Redo2 className="w-4 h-4" />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleExportProjectJson}
@@ -638,8 +1635,8 @@ export function MotionMakerClient() {
         }
       />
 
-      {/* Top Toolbar: Templates + Aspect Ratio + Mobile Drawer Toggles */}
-      <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 px-4 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      {/* Top Toolbar: Templates + Aspect Ratio */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 px-3.5 py-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mr-1">
             Templates:
@@ -663,322 +1660,34 @@ export function MotionMakerClient() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-1">
-            {(Object.keys(ASPECT_RATIOS) as AspectRatioPreset[]).map((ar) => (
-              <button
-                key={ar}
-                type="button"
-                onClick={() =>
-                  setProject((prev) => ({ ...prev, aspectRatio: ar }))
-                }
-                title={ASPECT_RATIOS[ar].tag}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                  project.aspectRatio === ar
-                    ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                    : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
-                }`}
-              >
-                {ar}
-              </button>
-            ))}
-          </div>
-
-          {/* Mobile Drawer Toggles */}
-          <div className="flex xl:hidden items-center gap-1.5">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-1">
+          {(Object.keys(ASPECT_RATIOS) as AspectRatioPreset[]).map((ar) => (
             <button
+              key={ar}
               type="button"
-              onClick={() =>
-                setMobilePanel((p) => (p === 'layers' ? 'none' : 'layers'))
-              }
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                mobilePanel === 'layers'
-                  ? 'border-emerald-500 bg-emerald-600 text-white'
-                  : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200'
+              onClick={() => setProject((prev) => ({ ...prev, aspectRatio: ar }))}
+              title={ASPECT_RATIOS[ar].tag}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                project.aspectRatio === ar
+                  ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Layers</span>
+              {ar}
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                setMobilePanel((p) => (p === 'inspector' ? 'none' : 'inspector'))
-              }
-              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                mobilePanel === 'inspector'
-                  ? 'border-emerald-500 bg-emerald-600 text-white'
-                  : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Inspector</span>
-            </button>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* Main 3-Pane Workspace */}
+      {/* Main Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* LEFT PANE: Layers & Background */}
-        <aside
-          className={`xl:col-span-3 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 shadow-xs space-y-4 ${
-            mobilePanel === 'layers' ? 'block' : 'hidden xl:block'
-          }`}
-        >
-          {/* Add Layer Buttons */}
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={handleAddTextLayer}
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
-            >
-              <Type className="w-3.5 h-3.5" />
-              <span>+ Text</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAddShapeLayer('rect')}
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400/70 cursor-pointer"
-            >
-              <Shapes className="w-3.5 h-3.5" />
-              <span>+ Shape</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => layerImageInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400/70 cursor-pointer"
-            >
-              <ImagePlus className="w-3.5 h-3.5" />
-              <span>+ Image</span>
-            </button>
-            <input
-              ref={layerImageInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void handleAddImageLayer(f);
-                e.target.value = '';
-              }}
-            />
-          </div>
-
-          {/* Layer Stack */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              Layers ({project.layers.length})
-            </div>
-
-            <div className="max-h-56 overflow-y-auto space-y-1.5 pr-0.5">
-              {[...project.layers].reverse().map((layer) => {
-                const active = layer.id === selectedLayerId;
-                return (
-                  <div
-                    key={layer.id}
-                    onClick={() => setSelectedLayerId(layer.id)}
-                    className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs transition cursor-pointer ${
-                      active
-                        ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
-                        : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 text-slate-700 dark:text-zinc-200'
-                    }`}
-                  >
-                    {renamingId === layer.id ? (
-                      <input
-                        type="text"
-                        autoFocus
-                        value={layer.name}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => updateLayer(layer.id, { name: e.target.value })}
-                        onBlur={() => setRenamingId(null)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === 'Escape') {
-                            setRenamingId(null);
-                          }
-                        }}
-                        className="w-full rounded border border-emerald-500 bg-white dark:bg-zinc-900 px-1.5 py-0.5 text-xs"
-                      />
-                    ) : (
-                      <span className="truncate font-medium">{layer.name}</span>
-                    )}
-
-                    <div
-                      className="flex items-center gap-0.5 shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setRenamingId(layer.id)}
-                        title="Rename"
-                        className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3 opacity-60" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
-                        title={layer.visible ? 'Hide' : 'Show'}
-                        className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        {layer.visible ? (
-                          <Eye className="w-3 h-3" />
-                        ) : (
-                          <EyeOff className="w-3 h-3 opacity-40" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateLayer(layer.id, { locked: !layer.locked })}
-                        title={layer.locked ? 'Unlock' : 'Lock'}
-                        className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        {layer.locked ? (
-                          <Lock className="w-3 h-3 text-amber-500" />
-                        ) : (
-                          <Unlock className="w-3 h-3 opacity-50" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveLayer(layer.id, 'up')}
-                        title="Move Up"
-                        className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        <ArrowUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveLayer(layer.id, 'down')}
-                        title="Move Down"
-                        className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        <ArrowDown className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDuplicateLayer(layer.id)}
-                        title="Duplicate"
-                        className="p-1 rounded hover:bg-slate-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        <Copy className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteLayer(layer.id)}
-                        title="Delete"
-                        className="p-1 rounded text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950/40 cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Background Controls */}
-          <div className="pt-3 border-t border-slate-200/80 dark:border-zinc-800/80 space-y-2.5 text-xs">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
-              Canvas Background
-            </div>
-
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60">
-              {(['solid', 'gradient', 'image'] as const).map((bgType) => (
-                <button
-                  key={bgType}
-                  type="button"
-                  onClick={() => {
-                    if (bgType === 'image' && !project.background.imageUrl) {
-                      bgImageInputRef.current?.click();
-                    } else {
-                      setProject((prev) => ({
-                        ...prev,
-                        background: { ...prev.background, type: bgType },
-                      }));
-                    }
-                  }}
-                  className={`rounded-lg py-1.5 capitalize font-medium cursor-pointer ${
-                    project.background.type === bgType
-                      ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                      : 'text-slate-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {bgType}
-                </button>
-              ))}
-            </div>
-
-            <input
-              ref={bgImageInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void handleBgImageUpload(f);
-                e.target.value = '';
-              }}
-            />
-
-            {project.background.type === 'solid' && (
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-1.5">
-                <span className="text-slate-600 dark:text-zinc-300">Fill Color</span>
-                <input
-                  type="color"
-                  value={project.background.color}
-                  onChange={(e) =>
-                    setProject((prev) => ({
-                      ...prev,
-                      background: { ...prev.background, color: e.target.value },
-                    }))
-                  }
-                  className="h-6 w-9 rounded cursor-pointer"
-                />
-              </div>
-            )}
-
-            {project.background.type === 'gradient' && (
-              <div className="grid grid-cols-5 gap-1.5">
-                {GRADIENT_PRESETS.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    title={g.label}
-                    onClick={() =>
-                      setProject((prev) => ({
-                        ...prev,
-                        background: { ...prev.background, gradientId: g.id },
-                      }))
-                    }
-                    style={{
-                      background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]})`,
-                    }}
-                    className={`h-8 rounded-lg border cursor-pointer ${
-                      project.background.gradientId === g.id
-                        ? 'ring-2 ring-emerald-500 border-white'
-                        : 'border-slate-300 dark:border-zinc-700'
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
-
-            {project.background.type === 'image' && (
-              <button
-                type="button"
-                onClick={() => bgImageInputRef.current?.click()}
-                className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 py-2 font-medium text-slate-700 dark:text-zinc-200 hover:border-emerald-400 cursor-pointer"
-              >
-                {project.background.imageUrl ? 'Change Background Image' : 'Upload Background Image'}
-              </button>
-            )}
-          </div>
+        {/* Desktop LEFT: Layers & Background */}
+        <aside className="hidden xl:block xl:col-span-3 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 shadow-xs">
+          {renderLayersAndBg()}
         </aside>
 
-        {/* CENTER STAGE: High-DPI HTML5 Canvas */}
-        <section className="xl:col-span-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 shadow-xs flex flex-col items-center justify-center space-y-3">
+        {/* CENTER: High-DPI HTML5 Canvas */}
+        <section className="xl:col-span-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-3.5 sm:p-4 shadow-xs flex flex-col items-center justify-center space-y-2.5">
           <div className="w-full flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
             <span className="inline-flex items-center gap-1.5">
               <Film className="w-3.5 h-3.5 text-emerald-500" />
@@ -986,10 +1695,10 @@ export function MotionMakerClient() {
                 {ratioMeta.label} · {ratioMeta.w1080}×{ratioMeta.h1080}
               </span>
             </span>
-            <span>Click &amp; drag layers on canvas</span>
+            <span>Drag layers on canvas</span>
           </div>
 
-          <div className="w-full min-h-80 sm:min-h-105 rounded-xl bg-slate-100/80 dark:bg-zinc-950/80 border border-slate-200/70 dark:border-zinc-800 p-4 flex items-center justify-center overflow-hidden">
+          <div className="w-full min-h-64 sm:min-h-96 rounded-xl bg-slate-100/80 dark:bg-zinc-950/80 border border-slate-200/70 dark:border-zinc-800 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
             <canvas
               ref={canvasRef}
               onPointerDown={handleStagePointerDown}
@@ -1000,451 +1709,41 @@ export function MotionMakerClient() {
                 touchAction: 'none',
                 aspectRatio: `${ratioMeta.w1080} / ${ratioMeta.h1080}`,
               }}
-              className="max-w-full max-h-100 w-auto h-auto rounded-lg shadow-lg cursor-crosshair"
+              className="max-w-full max-h-72 sm:max-h-96 w-auto h-auto rounded-lg shadow-lg cursor-crosshair"
             />
           </div>
         </section>
 
-        {/* RIGHT PANE: Properties & Keyframe Inspector */}
-        <aside
-          className={`xl:col-span-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 shadow-xs space-y-4 ${
-            mobilePanel === 'inspector' ? 'block' : 'hidden xl:block'
-          }`}
-        >
-          {!selectedLayer || !evaluatedSelected ? (
-            <div className="py-12 text-center text-xs text-slate-400 dark:text-zinc-500">
-              Select a layer on the canvas or layer list to edit keyframes, easing, presets, and styling.
-            </div>
-          ) : (
-            <div className="space-y-4 text-xs max-h-[540px] overflow-y-auto pr-1">
-              {/* Easing Curve for New Keyframes */}
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-zinc-800">
-                <span className="font-semibold uppercase tracking-wider text-[11px] text-slate-500 dark:text-zinc-400">
-                  Transform &amp; Keyframes
-                </span>
-                <select
-                  aria-label="Keyframe easing curve"
-                  value={activeEasing}
-                  onChange={(e) => setActiveEasing(e.target.value as EasingType)}
-                  className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-zinc-200 cursor-pointer"
+        {/* Desktop RIGHT: Tabbed Inspector */}
+        <aside className="hidden xl:block xl:col-span-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 shadow-xs space-y-3.5">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60">
+            {(
+              [
+                { id: 'transform', label: 'Transform', icon: Move },
+                { id: 'animate', label: 'Animate', icon: Wand2 },
+                { id: 'style', label: 'Style', icon: Palette },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setInspectorTab(t.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    inspectorTab === t.id
+                      ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+                  }`}
                 >
-                  {EASING_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      Easing: {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
-              {/* Animatable Properties with Keyframe Diamond Toggles */}
-              <div className="space-y-2.5">
-                {(
-                  [
-                    {
-                      prop: 'x' as AnimatableProperty,
-                      label: 'Position X',
-                      value: evaluatedSelected.x,
-                      display: `${Math.round(evaluatedSelected.x * 100)}%`,
-                      min: 0,
-                      max: 1,
-                      step: 0.01,
-                    },
-                    {
-                      prop: 'y' as AnimatableProperty,
-                      label: 'Position Y',
-                      value: evaluatedSelected.y,
-                      display: `${Math.round(evaluatedSelected.y * 100)}%`,
-                      min: 0,
-                      max: 1,
-                      step: 0.01,
-                    },
-                    {
-                      prop: 'scale' as AnimatableProperty,
-                      label: 'Scale',
-                      value: evaluatedSelected.scale,
-                      display: `${evaluatedSelected.scale.toFixed(2)}×`,
-                      min: 0.1,
-                      max: 3,
-                      step: 0.05,
-                    },
-                    {
-                      prop: 'rotation' as AnimatableProperty,
-                      label: 'Rotation',
-                      value: evaluatedSelected.rotation,
-                      display: `${Math.round(evaluatedSelected.rotation)}°`,
-                      min: -180,
-                      max: 180,
-                      step: 1,
-                    },
-                    {
-                      prop: 'opacity' as AnimatableProperty,
-                      label: 'Opacity',
-                      value: evaluatedSelected.opacity,
-                      display: `${Math.round(evaluatedSelected.opacity)}%`,
-                      min: 0,
-                      max: 100,
-                      step: 1,
-                    },
-                  ] as const
-                ).map((item) => {
-                  const hasKf = hasKeyframeAtPlayhead(selectedLayer, item.prop);
-                  const totalKfs = selectedLayer.keyframes[item.prop].length;
-                  return (
-                    <div key={item.prop} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-zinc-300 font-medium">
-                          {item.label}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
-                            {item.display}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleKeyframeAtPlayhead(
-                                selectedLayer,
-                                item.prop,
-                                item.value
-                              )
-                            }
-                            title={
-                              hasKf
-                                ? 'Remove keyframe at playhead'
-                                : 'Add keyframe at playhead'
-                            }
-                            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-mono border transition cursor-pointer ${
-                              hasKf
-                                ? 'border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300'
-                                : totalKfs > 0
-                                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                  : 'border-slate-200 dark:border-zinc-800 text-slate-400 hover:text-amber-500'
-                            }`}
-                          >
-                            <Diamond className="w-2.5 h-2.5 fill-current" />
-                            {totalKfs > 0 && <span>{totalKfs}</span>}
-                          </button>
-                        </div>
-                      </div>
-                      <input
-                        type="range"
-                        min={item.min}
-                        max={item.max}
-                        step={item.step}
-                        value={item.value}
-                        onChange={(e) =>
-                          setOrUpdateAnimatableValue(
-                            selectedLayer,
-                            item.prop,
-                            Number(e.target.value)
-                          )
-                        }
-                        className="w-full accent-emerald-600 cursor-pointer"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* One-Click In & Out Animation Presets */}
-              <div className="pt-3 border-t border-slate-200/70 dark:border-zinc-800 space-y-2.5">
-                <div className="font-semibold uppercase tracking-wider text-[11px] text-slate-500 dark:text-zinc-400">
-                  One-Click Animation Presets
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                      In Animation
-                    </span>
-                    {selectedLayer.type === 'text' ? (
-                      <select
-                        value={selectedLayer.inPreset}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, {
-                            inPreset: e.target.value as TextInPreset,
-                          })
-                        }
-                        className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1.5 text-xs cursor-pointer"
-                      >
-                        {TEXT_IN_PRESETS.map((p) => (
-                          <option key={p.value} value={p.value}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <select
-                        value={selectedLayer.inPreset}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, {
-                            inPreset: e.target.value as ShapeInPreset,
-                          })
-                        }
-                        className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1.5 text-xs cursor-pointer"
-                      >
-                        {SHAPE_IN_PRESETS.map((p) => (
-                          <option key={p.value} value={p.value}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                      In Duration ({selectedLayer.inDuration.toFixed(1)}s)
-                    </span>
-                    <input
-                      type="range"
-                      min={0.3}
-                      max={2.0}
-                      step={0.1}
-                      value={selectedLayer.inDuration}
-                      onChange={(e) =>
-                        updateLayer(selectedLayer.id, {
-                          inDuration: Number(e.target.value),
-                        })
-                      }
-                      className="w-full accent-emerald-600 cursor-pointer mt-2"
-                    />
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                      Exit Animation
-                    </span>
-                    <select
-                      value={selectedLayer.outPreset}
-                      onChange={(e) =>
-                        updateLayer(selectedLayer.id, {
-                          outPreset: e.target.value as ExitPreset,
-                        })
-                      }
-                      className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1.5 text-xs cursor-pointer"
-                    >
-                      {EXIT_PRESETS.map((p) => (
-                        <option key={p.value} value={p.value}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                      Out Duration ({selectedLayer.outDuration.toFixed(1)}s)
-                    </span>
-                    <input
-                      type="range"
-                      min={0.3}
-                      max={2.0}
-                      step={0.1}
-                      value={selectedLayer.outDuration}
-                      onChange={(e) =>
-                        updateLayer(selectedLayer.id, {
-                          outDuration: Number(e.target.value),
-                        })
-                      }
-                      className="w-full accent-emerald-600 cursor-pointer mt-2"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {/* Type-Specific Styling Controls */}
-              {selectedLayer.type === 'text' && (
-                <div className="pt-3 border-t border-slate-200/70 dark:border-zinc-800 space-y-2.5">
-                  <div className="font-semibold uppercase tracking-wider text-[11px] text-slate-500 dark:text-zinc-400">
-                    Typography
-                  </div>
-
-                  <textarea
-                    rows={2}
-                    value={selectedLayer.text}
-                    onChange={(e) =>
-                      updateLayer(selectedLayer.id, { text: e.target.value })
-                    }
-                    className="w-full rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-2 text-xs focus:border-emerald-500 focus:outline-none"
-                  />
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={selectedLayer.fontFamily}
-                      onChange={(e) =>
-                        updateLayer(selectedLayer.id, {
-                          fontFamily: e.target.value as MotionFontFamily,
-                        })
-                      }
-                      className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-2 py-1.5 text-xs cursor-pointer"
-                    >
-                      {MOTION_FONTS.map((f) => (
-                        <option key={f.value} value={f.value}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateLayer(selectedLayer.id, {
-                            fontWeight:
-                              selectedLayer.fontWeight === 'bold' ? 'normal' : 'bold',
-                          })
-                        }
-                        className={`flex-1 rounded-lg border py-1.5 font-bold cursor-pointer ${
-                          selectedLayer.fontWeight === 'bold'
-                            ? 'border-emerald-500 bg-emerald-600 text-white'
-                            : 'border-slate-200 dark:border-zinc-800'
-                        }`}
-                      >
-                        B
-                      </button>
-                      <input
-                        type="color"
-                        value={selectedLayer.color}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, { color: e.target.value })
-                        }
-                        className="h-7 w-9 rounded cursor-pointer"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="space-y-1">
-                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        Size ({selectedLayer.fontSize}px)
-                      </span>
-                      <input
-                        type="range"
-                        min={18}
-                        max={220}
-                        value={selectedLayer.fontSize}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, {
-                            fontSize: Number(e.target.value),
-                          })
-                        }
-                        className="w-full accent-emerald-600 cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="space-y-1">
-                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        Letter Spacing ({selectedLayer.letterSpacing}px)
-                      </span>
-                      <input
-                        type="range"
-                        min={-4}
-                        max={24}
-                        value={selectedLayer.letterSpacing}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, {
-                            letterSpacing: Number(e.target.value),
-                          })
-                        }
-                        className="w-full accent-emerald-600 cursor-pointer"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={selectedLayer.hasShadow}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, { hasShadow: e.target.checked })
-                        }
-                        className="rounded text-emerald-600"
-                      />
-                      <span>Drop Shadow</span>
-                    </label>
-
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-slate-500">Stroke:</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={12}
-                        value={selectedLayer.strokeWidth}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, {
-                            strokeWidth: Number(e.target.value),
-                          })
-                        }
-                        className="w-16 accent-emerald-600 cursor-pointer"
-                      />
-                      <input
-                        type="color"
-                        value={selectedLayer.strokeColor}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, { strokeColor: e.target.value })
-                        }
-                        className="h-5 w-6 rounded cursor-pointer"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {selectedLayer.type === 'shape' && (
-                <div className="pt-3 border-t border-slate-200/70 dark:border-zinc-800 space-y-2.5">
-                  <div className="font-semibold uppercase tracking-wider text-[11px] text-slate-500 dark:text-zinc-400">
-                    Shape Style
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      ['rect', 'circle', 'triangle', 'star', 'line', 'arrow'] as MotionShapeKind[]
-                    ).map((sk) => (
-                      <button
-                        key={sk}
-                        type="button"
-                        onClick={() => updateLayer(selectedLayer.id, { shape: sk })}
-                        className={`rounded-lg border py-1 capitalize text-[11px] font-medium cursor-pointer ${
-                          selectedLayer.shape === sk
-                            ? 'border-emerald-500 bg-emerald-600 text-white'
-                            : 'border-slate-200 dark:border-zinc-800'
-                        }`}
-                      >
-                        {sk}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
-                      <span>Fill</span>
-                      <input
-                        type="color"
-                        value={selectedLayer.fillColor}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, { fillColor: e.target.value })
-                        }
-                        className="h-5 w-7 rounded cursor-pointer"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
-                      <span>Stroke</span>
-                      <input
-                        type="color"
-                        value={selectedLayer.strokeColor}
-                        onChange={(e) =>
-                          updateLayer(selectedLayer.id, { strokeColor: e.target.value })
-                        }
-                        className="h-5 w-7 rounded cursor-pointer"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {renderInspectorContent(inspectorTab)}
         </aside>
       </div>
 
@@ -1484,6 +1783,41 @@ export function MotionMakerClient() {
           updateLayer(id, { startTime, endTime })
         }
       />
+
+      {/* Mobile & Tablet Unified Studio Tabs (Always Accessible Below Timeline) */}
+      <div className="xl:hidden rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-3.5 shadow-xs space-y-3.5">
+        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60">
+          {(
+            [
+              { id: 'layers', label: 'Layers', icon: Layers },
+              { id: 'transform', label: 'Transform', icon: Move },
+              { id: 'animate', label: 'Animate', icon: Wand2 },
+              { id: 'style', label: 'Style', icon: Palette },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setMobileTab(t.id)}
+                className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition cursor-pointer ${
+                  mobileTab === t.id
+                    ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                    : 'text-slate-500 dark:text-zinc-400'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {mobileTab === 'layers'
+          ? renderLayersAndBg()
+          : renderInspectorContent(mobileTab)}
+      </div>
 
       {/* Export Modal */}
       <MotionExportModal

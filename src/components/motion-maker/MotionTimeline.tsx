@@ -119,8 +119,8 @@ export function MotionTimeline({
   return (
     <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-xs overflow-hidden">
       {/* Transport Bar */}
-      <div className="px-4 py-2.5 border-b border-slate-200/80 dark:border-zinc-800/80 bg-slate-50/70 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="px-3 sm:px-4 py-2.5 border-b border-slate-200/80 dark:border-zinc-800/80 bg-slate-50/70 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onJumpToStart}
@@ -128,7 +128,7 @@ export function MotionTimeline({
             aria-label="Jump to start"
             className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
           >
-            <SkipBack className="w-4 h-4" />
+            <SkipBack className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
           <button
@@ -136,9 +136,9 @@ export function MotionTimeline({
             onClick={onTogglePlay}
             title="Play / Pause (Space)"
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-semibold shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 text-xs font-semibold shadow-xs transition cursor-pointer"
           >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            {isPlaying ? <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             <span>{isPlaying ? 'Pause' : 'Play'}</span>
           </button>
 
@@ -153,12 +153,12 @@ export function MotionTimeline({
                 : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-500 dark:text-zinc-400'
             }`}
           >
-            <Repeat className="w-4 h-4" />
+            <Repeat className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
-          <div className="ml-2 font-mono text-xs sm:text-sm font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
+          <div className="ml-1 font-mono text-[11px] sm:text-xs font-semibold text-slate-800 dark:text-zinc-100 tabular-nums">
             {formatTimecode(currentTime)}{' '}
-            <span className="text-slate-400 dark:text-zinc-500 font-normal">
+            <span className="text-slate-400 dark:text-zinc-500 font-normal hidden xs:inline">
               / {formatTimecode(duration)}
             </span>
           </div>
@@ -205,8 +205,8 @@ export function MotionTimeline({
         onPointerCancel={() => setTrackDrag(null)}
       >
         {/* Scrubbing Ruler */}
-        <div className="flex items-center gap-3">
-          <div className="w-28 sm:w-36 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="w-20 sm:w-32 shrink-0 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
             Timeline
           </div>
           <div
@@ -222,7 +222,7 @@ export function MotionTimeline({
             onPointerUp={() => setScrubbing(false)}
             onPointerCancel={() => setScrubbing(false)}
             style={{ touchAction: 'none' }}
-            className="relative flex-1 h-7 rounded-lg bg-slate-100 dark:bg-zinc-950/80 border border-slate-200/80 dark:border-zinc-800 cursor-ew-resize overflow-hidden"
+            className="relative flex-1 h-8 rounded-lg bg-slate-100 dark:bg-zinc-950/80 border border-slate-200/80 dark:border-zinc-800 cursor-ew-resize overflow-hidden"
           >
             {/* Tick marks */}
             {ticks.map((sec) => {
@@ -273,11 +273,11 @@ export function MotionTimeline({
               });
 
               return (
-                <div key={layer.id} className="flex items-center gap-3">
+                <div key={layer.id} className="flex items-center gap-2 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => onSelectLayer(layer.id)}
-                    className={`w-28 sm:w-36 shrink-0 text-left truncate rounded-lg px-2 py-1 text-xs font-medium transition cursor-pointer ${
+                    className={`w-20 sm:w-32 shrink-0 text-left truncate rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-medium transition cursor-pointer ${
                       isSelected
                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                         : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
@@ -286,7 +286,7 @@ export function MotionTimeline({
                     {layer.name}
                   </button>
 
-                  <div className="relative flex-1 h-7 rounded-lg bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800/80 overflow-hidden">
+                  <div className="relative flex-1 h-8 rounded-lg bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800/80 overflow-hidden">
                     {/* Layer Active Bar */}
                     <div
                       onPointerDown={(e) => {
