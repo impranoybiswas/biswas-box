@@ -42,6 +42,7 @@ import {
   Table2,
   CaseSensitive,
   Palette,
+  Film,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -177,6 +178,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/data-table',
     description: 'Universal Excel, CSV, TSV & JSON viewer, editor & converter',
     icon: Table2,
+    category: 'Document & Media',
+  },
+  {
+    id: 'motion-maker',
+    label: 'Motion Maker',
+    shortLabel: 'Motion',
+    href: '/tools/motion-maker',
+    description: 'Keyframe motion graphics studio & MP4/WebM video exporter',
+    icon: Film,
     category: 'Document & Media',
   },
 
