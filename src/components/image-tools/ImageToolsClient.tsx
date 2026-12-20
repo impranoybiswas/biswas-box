@@ -16,10 +16,13 @@ import {
   Lock,
   Maximize2,
   PenTool,
+  Redo2,
   RefreshCw,
   RotateCcw,
   RotateCw,
   SlidersHorizontal,
+  Stamp,
+  Undo2,
   Unlock,
   Upload,
 } from 'lucide-react';
@@ -39,16 +42,32 @@ import {
   renderTransformedCanvas,
 } from '@/utils/imageProcessor';
 import { InteractiveCropper } from '@/components/image-tools/InteractiveCropper';
+import { InteractiveLayerCanvas } from '@/components/image-tools/InteractiveLayerCanvas';
+import { LayersTabPanel } from '@/components/image-tools/LayersTabPanel';
+import { WatermarkTabPanel } from '@/components/image-tools/WatermarkTabPanel';
 import { BatchImageEditor } from '@/components/image-tools/BatchImageEditor';
 import { ImageToSvgPanel } from '@/components/image-tools/ImageToSvgPanel';
 import { CollageMaker } from '@/components/image-tools/CollageMaker';
+import {
+  compositeImageLayers,
+  DEFAULT_LAYER_STUDIO_STATE,
+  loadOverlayImage,
+  type EditorLayer,
+  type ImageOverlayLayer,
+  type LayerStudioState,
+  type MaskAndOverlayConfig,
+  type ShapeKind,
+  type ShapeLayer,
+  type TextLayer,
+  type WatermarkConfig,
+} from '@/utils/imageLayerEngine';
 import {
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
 
 type StudioMode = 'single' | 'batch' | 'svg' | 'collage';
-type StudioTab = 'resize' | 'compress' | 'crop' | 'convert';
+type StudioTab = 'resize' | 'compress' | 'crop' | 'convert' | 'layers' | 'watermark';
 
 interface LoadedImageSource {
   file: File;
@@ -158,17 +177,87 @@ export function ImageToolsClient() {
   const [processed, setProcessed] = useState<ProcessedOutputState | null>(null);
   const [compareOriginal, setCompareOriginal] = useState(false);
 
+  // Non-destructive Layers, Masking & Watermark + Undo/Redo history
+  const [layerStudio, setLayerStudio] = useState<LayerStudioState>(
+    DEFAULT_LAYER_STUDIO_STATE
+  );
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [historyStack, setHistoryStack] = useState<LayerStudioState[]>([
+    DEFAULT_LAYER_STUDIO_STATE,
+  ]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const [overlayImages, setOverlayImages] = useState<Map<string, HTMLImageElement>>(
+    () => new Map()
+  );
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sourceUrlRef = useRef<string | null>(null);
   const outputUrlRef = useRef<string | null>(null);
+  const overlayUrlsRef = useRef<Set<string>>(new Set());
 
   // Revoke object URLs on unmount to prevent memory leaks
   useEffect(() => {
+    const urls = overlayUrlsRef.current;
     return () => {
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
       if (outputUrlRef.current) URL.revokeObjectURL(outputUrlRef.current);
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls.clear();
     };
   }, []);
+
+  const commitLayerSnapshot = useCallback(
+    (nextState?: LayerStudioState) => {
+      const snapshot = nextState ?? layerStudio;
+      setHistoryStack((prev) => {
+        const sliced = prev.slice(0, historyIndex + 1);
+        const updated = [...sliced, snapshot].slice(-30);
+        setHistoryIndex(updated.length - 1);
+        return updated;
+      });
+    },
+    [layerStudio, historyIndex]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (historyIndex <= 0) return;
+    const nextIdx = historyIndex - 1;
+    setHistoryIndex(nextIdx);
+    setLayerStudio(historyStack[nextIdx]);
+  }, [historyIndex, historyStack]);
+
+  const handleRedo = useCallback(() => {
+    if (historyIndex >= historyStack.length - 1) return;
+    const nextIdx = historyIndex + 1;
+    setHistoryIndex(nextIdx);
+    setLayerStudio(historyStack[nextIdx]);
+  }, [historyIndex, historyStack]);
+
+  // Keyboard shortcuts: Ctrl+Z / Ctrl+Shift+Z (or Cmd on macOS)
+  useEffect(() => {
+    if (studioMode !== 'single' || !source) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [studioMode, source, handleUndo, handleRedo]);
 
   // Stage 1: Rotated & flipped intermediate canvas
   const transformedCanvas = useMemo(() => {
@@ -184,8 +273,8 @@ export function ImageToolsClient() {
   const transformedW = transformedCanvas?.width ?? source?.width ?? 1;
   const transformedH = transformedCanvas?.height ?? source?.height ?? 1;
 
-  // Stage 2: Cropped & resized output canvas
-  const outputCanvas = useMemo(() => {
+  // Stage 2: Cropped & resized base canvas
+  const baseOutputCanvas = useMemo(() => {
     if (!transformedCanvas) return null;
     return renderOutputCanvas(transformedCanvas, {
       crop,
@@ -195,6 +284,26 @@ export function ImageToolsClient() {
       backgroundColor,
     });
   }, [transformedCanvas, crop, targetWidth, targetHeight, outputFormat, backgroundColor]);
+
+  // Stage 3: Composite Shape Mask + Vignette + Gradient + Layers + Watermark
+  const outputCanvas = useMemo(() => {
+    if (!baseOutputCanvas) return null;
+    const hasOverlayEdits =
+      layerStudio.layers.some((l) => l.visible) ||
+      layerStudio.maskConfig.maskShape !== 'none' ||
+      layerStudio.maskConfig.vignette > 0 ||
+      layerStudio.maskConfig.gradientMode !== 'none' ||
+      layerStudio.watermark.enabled;
+
+    if (!hasOverlayEdits) return baseOutputCanvas;
+    return compositeImageLayers(
+      baseOutputCanvas,
+      layerStudio,
+      overlayImages,
+      outputFormat,
+      backgroundColor
+    );
+  }, [baseOutputCanvas, layerStudio, overlayImages, outputFormat, backgroundColor]);
 
   // Encode live preview Blob whenever outputCanvas / format / quality changes
   useEffect(() => {
@@ -243,7 +352,235 @@ export function ImageToolsClient() {
     setBackgroundColor('#ffffff');
     setCompressionFeedback(null);
     setCompareOriginal(false);
+    setLayerStudio(DEFAULT_LAYER_STUDIO_STATE);
+    setSelectedLayerId(null);
+    setHistoryStack([DEFAULT_LAYER_STUDIO_STATE]);
+    setHistoryIndex(0);
   }, []);
+
+  // Layer, Mask & Watermark Mutation Handlers
+  const handleAddTextLayer = () => {
+    const id = `layer-text-${Date.now()}`;
+    const nextLayer: TextLayer = {
+      id,
+      type: 'text',
+      name: 'Text Caption',
+      visible: true,
+      locked: false,
+      x: 0.5,
+      y: 0.82,
+      width: 0.6,
+      height: 0.14,
+      rotation: 0,
+      opacity: 100,
+      blendMode: 'source-over',
+      text: 'Biswas Box Studio',
+      fontFamily: 'Noto Sans Bengali',
+      fontSize: 48,
+      fontWeight: 'bold',
+      color: '#ffffff',
+      align: 'center',
+      hasBackground: false,
+      backgroundColor: '#0f172a',
+      backgroundPadding: 14,
+      backgroundRadius: 12,
+      strokeWidth: 0,
+      strokeColor: '#000000',
+      hasShadow: true,
+    };
+    const nextState: LayerStudioState = {
+      ...layerStudio,
+      layers: [...layerStudio.layers, nextLayer],
+    };
+    setLayerStudio(nextState);
+    setSelectedLayerId(id);
+    commitLayerSnapshot(nextState);
+  };
+
+  const handleAddShapeLayer = (shape: ShapeKind = 'pill') => {
+    const id = `layer-shape-${Date.now()}`;
+    const nextLayer: ShapeLayer = {
+      id,
+      type: 'shape',
+      name: `${shape.charAt(0).toUpperCase() + shape.slice(1)} Badge`,
+      visible: true,
+      locked: false,
+      x: 0.5,
+      y: 0.5,
+      width: 0.32,
+      height: shape === 'line' ? 0.04 : 0.14,
+      rotation: 0,
+      opacity: 90,
+      blendMode: 'source-over',
+      shape,
+      fillColor: '#10b981',
+      strokeColor: '#ffffff',
+      strokeWidth: 0,
+      cornerRadius: 16,
+    };
+    const nextState: LayerStudioState = {
+      ...layerStudio,
+      layers: [...layerStudio.layers, nextLayer],
+    };
+    setLayerStudio(nextState);
+    setSelectedLayerId(id);
+    commitLayerSnapshot(nextState);
+  };
+
+  const handleAddImageOverlay = async (file: File) => {
+    const objectUrl = URL.createObjectURL(file);
+    overlayUrlsRef.current.add(objectUrl);
+    try {
+      const img = await loadOverlayImage(objectUrl);
+      setOverlayImages((prev) => {
+        const next = new Map(prev);
+        next.set(objectUrl, img);
+        return next;
+      });
+      const ratio = img.naturalHeight / Math.max(1, img.naturalWidth);
+      const baseW = 0.28;
+      const baseH = Math.max(0.05, Math.min(0.6, baseW * ratio));
+      const id = `layer-img-${Date.now()}`;
+      const nextLayer: ImageOverlayLayer = {
+        id,
+        type: 'image',
+        name: file.name,
+        visible: true,
+        locked: false,
+        x: 0.5,
+        y: 0.5,
+        width: baseW,
+        height: baseH,
+        rotation: 0,
+        opacity: 100,
+        blendMode: 'source-over',
+        objectUrl,
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+      };
+      const nextState: LayerStudioState = {
+        ...layerStudio,
+        layers: [...layerStudio.layers, nextLayer],
+      };
+      setLayerStudio(nextState);
+      setSelectedLayerId(id);
+      commitLayerSnapshot(nextState);
+    } catch {
+      URL.revokeObjectURL(objectUrl);
+      overlayUrlsRef.current.delete(objectUrl);
+    }
+  };
+
+  const handleUpdateLayer = useCallback(
+    (id: string, patch: Partial<EditorLayer>, commit = false) => {
+      setLayerStudio((prev) => {
+        const nextLayers = prev.layers.map((l) =>
+          l.id === id ? ({ ...l, ...patch } as EditorLayer) : l
+        );
+        const nextState = { ...prev, layers: nextLayers };
+        if (commit) {
+          commitLayerSnapshot(nextState);
+        }
+        return nextState;
+      });
+    },
+    [commitLayerSnapshot]
+  );
+
+  const handleDuplicateLayer = (id: string) => {
+    const orig = layerStudio.layers.find((l) => l.id === id);
+    if (!orig) return;
+    const copy: EditorLayer = {
+      ...orig,
+      id: `${orig.id}-copy-${Date.now()}`,
+      name: `${orig.name} (Copy)`,
+      x: Math.min(0.92, orig.x + 0.04),
+      y: Math.min(0.92, orig.y + 0.04),
+    };
+    const nextState: LayerStudioState = {
+      ...layerStudio,
+      layers: [...layerStudio.layers, copy],
+    };
+    setLayerStudio(nextState);
+    setSelectedLayerId(copy.id);
+    commitLayerSnapshot(nextState);
+  };
+
+  const handleDeleteLayer = (id: string) => {
+    const nextState: LayerStudioState = {
+      ...layerStudio,
+      layers: layerStudio.layers.filter((l) => l.id !== id),
+    };
+    setLayerStudio(nextState);
+    if (selectedLayerId === id) setSelectedLayerId(null);
+    commitLayerSnapshot(nextState);
+  };
+
+  const handleMoveLayer = (id: string, direction: 'up' | 'down') => {
+    const idx = layerStudio.layers.findIndex((l) => l.id === id);
+    if (idx === -1) return;
+    const targetIdx = direction === 'up' ? idx + 1 : idx - 1;
+    if (targetIdx < 0 || targetIdx >= layerStudio.layers.length) return;
+    const copy = [...layerStudio.layers];
+    [copy[idx], copy[targetIdx]] = [copy[targetIdx], copy[idx]];
+    const nextState = { ...layerStudio, layers: copy };
+    setLayerStudio(nextState);
+    commitLayerSnapshot(nextState);
+  };
+
+  const handleUpdateMask = (
+    patch: Partial<MaskAndOverlayConfig>,
+    commit = false
+  ) => {
+    setLayerStudio((prev) => {
+      const nextState = {
+        ...prev,
+        maskConfig: { ...prev.maskConfig, ...patch },
+      };
+      if (commit) commitLayerSnapshot(nextState);
+      return nextState;
+    });
+  };
+
+  const handleUpdateWatermark = (
+    patch: Partial<WatermarkConfig>,
+    commit = false
+  ) => {
+    setLayerStudio((prev) => {
+      const nextState = {
+        ...prev,
+        watermark: { ...prev.watermark, ...patch },
+      };
+      if (commit) commitLayerSnapshot(nextState);
+      return nextState;
+    });
+  };
+
+  const handleUploadWatermarkLogo = async (file: File) => {
+    const objectUrl = URL.createObjectURL(file);
+    overlayUrlsRef.current.add(objectUrl);
+    try {
+      const img = await loadOverlayImage(objectUrl);
+      setOverlayImages((prev) => {
+        const next = new Map(prev);
+        next.set(objectUrl, img);
+        return next;
+      });
+      handleUpdateWatermark(
+        {
+          enabled: true,
+          sourceType: 'image',
+          logoUrl: objectUrl,
+          logoWidth: img.naturalWidth,
+          logoHeight: img.naturalHeight,
+        },
+        true
+      );
+    } catch {
+      URL.revokeObjectURL(objectUrl);
+      overlayUrlsRef.current.delete(objectUrl);
+    }
+  };
 
   const handleFileSelect = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -680,12 +1017,37 @@ export function ImageToolsClient() {
                 <div className="text-xs font-medium text-slate-600 dark:text-zinc-300 truncate max-w-65">
                   {activeTab === 'crop'
                     ? 'Drag corners or edges to crop'
-                    : compareOriginal
-                      ? `Previewing Original (${source.name})`
-                      : `Live Output Preview (${source.name})`}
+                    : activeTab === 'layers'
+                      ? 'Click/drag layers to position, resize or rotate'
+                      : compareOriginal
+                        ? `Previewing Original (${source.name})`
+                        : `Live Output Preview (${source.name})`}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      disabled={historyIndex <= 0}
+                      title="Undo (Ctrl+Z)"
+                      aria-label="Undo"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Undo2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRedo}
+                      disabled={historyIndex >= historyStack.length - 1}
+                      title="Redo (Ctrl+Shift+Z)"
+                      aria-label="Redo"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      <Redo2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
                   {activeTab !== 'crop' && (
                     <button
                       type="button"
@@ -745,6 +1107,15 @@ export function ImageToolsClient() {
                     aspectRatio={cropAspect}
                     onChange={handleCropChange}
                   />
+                ) : activeTab === 'layers' && !compareOriginal ? (
+                  <InteractiveLayerCanvas
+                    previewUrl={processed?.objectUrl ?? null}
+                    layers={layerStudio.layers}
+                    selectedLayerId={selectedLayerId}
+                    onSelectLayer={setSelectedLayerId}
+                    onUpdateLayer={(id, patch) => handleUpdateLayer(id, patch, false)}
+                    onCommitSnapshot={() => commitLayerSnapshot()}
+                  />
                 ) : compareOriginal ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -792,7 +1163,7 @@ export function ImageToolsClient() {
           <div className="lg:col-span-5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-xs space-y-5">
             {/* Mode Tabs */}
             <div
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950/70 border border-slate-200/70 dark:border-zinc-800"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950/70 border border-slate-200/70 dark:border-zinc-800"
               role="tablist"
             >
               {(
@@ -801,6 +1172,8 @@ export function ImageToolsClient() {
                   { id: 'compress', label: 'Compress', icon: Gauge },
                   { id: 'crop', label: 'Trim', icon: Crop },
                   { id: 'convert', label: 'Convert', icon: SlidersHorizontal },
+                  { id: 'layers', label: 'Layers', icon: Layers },
+                  { id: 'watermark', label: 'Watermark', icon: Stamp },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -1383,6 +1756,33 @@ export function ImageToolsClient() {
                   </p>
                 </div>
               </div>
+            )}
+
+            {/* TAB 5: Layers & Masking */}
+            {activeTab === 'layers' && (
+              <LayersTabPanel
+                layers={layerStudio.layers}
+                selectedLayerId={selectedLayerId}
+                maskConfig={layerStudio.maskConfig}
+                onSelectLayer={setSelectedLayerId}
+                onAddTextLayer={handleAddTextLayer}
+                onAddShapeLayer={handleAddShapeLayer}
+                onAddImageOverlay={(f) => void handleAddImageOverlay(f)}
+                onUpdateLayer={handleUpdateLayer}
+                onDuplicateLayer={handleDuplicateLayer}
+                onDeleteLayer={handleDeleteLayer}
+                onMoveLayer={handleMoveLayer}
+                onUpdateMask={handleUpdateMask}
+              />
+            )}
+
+            {/* TAB 6: Smart Watermark Studio */}
+            {activeTab === 'watermark' && (
+              <WatermarkTabPanel
+                watermark={layerStudio.watermark}
+                onUpdateWatermark={handleUpdateWatermark}
+                onUploadWatermarkLogo={(f) => void handleUploadWatermarkLogo(f)}
+              />
             )}
           </div>
         </div>
