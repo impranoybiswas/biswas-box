@@ -39,6 +39,7 @@ import {
   Thermometer,
   Gauge,
   HardDrive,
+  Table2,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -165,6 +166,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/telegram-share',
     description: 'Telegram cloud file upload, instant preview & share links',
     icon: CloudUpload,
+    category: 'Document & Media',
+  },
+  {
+    id: 'data-table',
+    label: 'Data Table',
+    shortLabel: 'Data Table',
+    href: '/tools/data-table',
+    description: 'Universal Excel, CSV, TSV & JSON viewer, editor & converter',
+    icon: Table2,
     category: 'Document & Media',
   },
 

@@ -33,7 +33,7 @@ const UNICODE_TO_BIJOY_ENTRIES: ReadonlyArray<readonly [string, string]> = [
   ['ত্ম', 'Z¥'],
   ['ত্ব', 'Z¡'],
   ['ত্ন', 'Zœ'],
-  ['থ্ব', 'š’'],
+  ['থ্ব', '_¡'],
   ['দ্দ', 'Ï'],
   ['দ্ধ', '×'],
   ['দ্ব', 'Ø'],
@@ -251,11 +251,16 @@ const UNICODE_TO_BIJOY_ENTRIES: ReadonlyArray<readonly [string, string]> = [
 // Additional Bijoy ANSI glyph aliases accepted when converting Bijoy -> Unicode
 const BIJOY_TO_UNICODE_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ['Av', 'আ'],
-  ['‡v', 'ো'],
-  ['‡Š', 'ৌ'],
+  ['†', 'ে'],
+  ['‡', 'ে'],
+  ['ˆ', 'ৈ'],
+  ['‰', 'ৈ'],
   ['©', REPH_MARKER],
   ['z', 'ু'],
+  ['y', 'ু'],
+  ['ƒ', 'ূ'],
   ['„', 'ৃ'],
+  ['…', 'ৃ'],
   ['¨', '্য'],
   ['«', '্র'],
   ['ª', '্র'],
@@ -269,6 +274,17 @@ const BIJOY_TO_UNICODE_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ['ø', '্ল'],
   ['¬', '্ল'],
   ['Š', 'ৗ'],
+  ['¶', 'ক্ষ'],
+  ['ÿ', 'ক্ষ'],
+  ['šÍ', 'ন্ত'],
+  ['š’', 'ন্থ'],
+  ['¯Í', 'স্ত'],
+  ['¯’', 'স্থ'],
+  ['¯‹', 'স্ক'],
+  ['¯ú', 'স্প'],
+  ['¯^', 'স্ব'],
+  ['¯§', 'স্ম'],
+  ['¯¿', 'স্ত্র'],
   ['—', '-'],
   ['–', '-'],
 ];
@@ -282,13 +298,11 @@ const unicodeKeysSorted = [...unicodeToBijoyMap.keys()].sort((a, b) => b.length 
 const unicodeTokenRegex = new RegExp(unicodeKeysSorted.map(escapeRegex).join('|'), 'g');
 
 const bijoyToUnicodeMap = new Map<string, string>();
-// Populate from reverse of primary entries first
 for (const [uni, bijoy] of UNICODE_TO_BIJOY_ENTRIES) {
   if (!bijoyToUnicodeMap.has(bijoy)) {
     bijoyToUnicodeMap.set(bijoy, uni);
   }
 }
-// Override / extend with explicit Bijoy aliases
 for (const [bijoy, uni] of BIJOY_TO_UNICODE_ALIASES) {
   bijoyToUnicodeMap.set(bijoy, uni);
 }
@@ -306,7 +320,7 @@ function normalizeBanglaUnicode(text: string): string {
     .replace(/ঢ\u09BC/g, 'ঢ়')
     .replace(/য\u09BC/g, 'য়')
     .replace(/অা/g, 'আ')
-    .replace(/\u200D/g, '')
+    .replace(/[\u200D\uFEFF]/g, '')
     .replace(/ো/g, 'ো')
     .replace(/ৌ/g, 'ৌ');
 }
@@ -319,8 +333,6 @@ export function convertUnicodeToBijoy(text: string): string {
 
   let result = normalizeBanglaUnicode(text);
 
-  // Move Reph (র্) after its following consonant cluster (as REPH_MARKER) and
-  // move pre-base kars (ি, ে, ৈ) before the consonant cluster in a single atomic pass.
   const clusterRegex = new RegExp(
     `(র্)?([${BANGLA_CONSONANTS}](?:্[${BANGLA_CONSONANTS}])*)([িেৈ])?`,
     'g'
@@ -335,7 +347,6 @@ export function convertUnicodeToBijoy(text: string): string {
     }
   );
 
-  // Handle standalone ্র / ্য after non-standard tokens if any remained
   result = result.replace(/\u200C/g, '');
 
   return result.replace(unicodeTokenRegex, (token) => unicodeToBijoyMap.get(token) ?? token);
@@ -350,26 +361,34 @@ export function convertBijoyToUnicode(text: string): string {
   // 1. Single-pass longest-match token replacement
   let result = text.replace(bijoyTokenRegex, (token) => bijoyToUnicodeMap.get(token) ?? token);
 
-  // 2. Move REPH_MARKER (©) back in front of its preceding consonant cluster
+  const clusterPattern = `[${BANGLA_CONSONANTS}](?:্[${BANGLA_CONSONANTS}])*`;
+
+  // 2. Move pre-base kars (ি, ে, ৈ) after the following consonant cluster
+  const preKarReverseRegex = new RegExp(`([িেৈ])(${clusterPattern})`, 'g');
+  result = result.replace(preKarReverseRegex, '$2$1');
+
+  // 3. Move REPH_MARKER (©) back in front of its preceding consonant cluster (even after a vowel sign)
   const rephReverseRegex = new RegExp(
-    `([${BANGLA_CONSONANTS}](?:্[${BANGLA_CONSONANTS}])*)${REPH_MARKER}`,
+    `(${clusterPattern}[ািীুূৃেৈোৌ]?)${REPH_MARKER}`,
     'g'
   );
   result = result.replace(rephReverseRegex, 'র্$1');
   result = result.replace(new RegExp(REPH_MARKER, 'g'), 'র্');
 
-  // 3. Move pre-base kars (ি, ে, ৈ) after the following consonant cluster (with optional leading র্)
-  const preKarReverseRegex = new RegExp(
-    `([িেৈ])((?:র্)?[${BANGLA_CONSONANTS}](?:্[${BANGLA_CONSONANTS}])*)`,
-    'g'
-  );
-  result = result.replace(preKarReverseRegex, '$2$1');
-
-  // 4. Reassemble split composite vowels and fix অ + া -> আ
+  // 4. Reassemble split composite vowels and remove leftover duplicate/garbage glyphs
   result = result
     .replace(/ো/g, 'ো')
+    .replace(/াে/g, 'ো')
     .replace(/ৌ/g, 'ৌ')
-    .replace(/অা/g, 'আ');
+    .replace(/াৗ/g, 'ৌ')
+    .replace(/অা/g, 'আ')
+    .replace(/াা+/g, 'া')
+    .replace(/িি+/g, 'ি')
+    .replace(/ীী+/g, 'ী')
+    .replace(/েে+/g, 'ে')
+    .replace(/ৈৈ+/g, 'ৈ')
+    .replace(/্্+/g, '্')
+    .replace(/[\u200B-\u200D\uFEFF\uFFFD]/g, '');
 
   return result;
 }
@@ -378,7 +397,6 @@ export function convertBijoyToUnicode(text: string): string {
  * Built-in UniJoy keyboard mapping (physical QWERTY key -> Unicode Bengali character).
  */
 export const unijoyKeyMap: Record<string, string> = {
-  // Consonants & conjunct signs
   j: 'ক', J: 'খ',
   o: 'গ', O: 'ঘ',
   q: 'ঙ', Q: 'ং',
@@ -406,7 +424,6 @@ export const unijoyKeyMap: Record<string, string> = {
   '^': 'ঁ',
   '&': 'ঁ',
 
-  // Vowels, kars, virama & phalas
   F: 'অ',
   f: 'া',
   d: 'ি',
@@ -423,7 +440,6 @@ export const unijoyKeyMap: Record<string, string> = {
   Z: '্য',
   A: 'র্',
 
-  // Digits & punctuation
   '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪',
   '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯',
   G: '।',

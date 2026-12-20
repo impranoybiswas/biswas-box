@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowLeft,
@@ -12,17 +12,18 @@ import {
   Keyboard,
   Sparkles,
   Zap,
-} from 'lucide-react';
-import { ToolButton } from '@/components/ui/ToolUI';
+} from "lucide-react";
+import { ToolButton } from "@/components/ui/ToolUI";
 import {
   convertBijoyToUnicode,
   convertUnicodeToBijoy,
   UNIJOY_VOWEL_COMBINATIONS,
   unijoyKeyMap,
-} from '@/utils/banglaConverter';
-import { convertAvroPhonetic } from '@/utils/avroPhonetic';
+} from "@/utils/banglaConverter";
+import { convertAvroPhonetic } from "@/utils/avroPhonetic";
 
-type InputMode = 'english' | 'avro' | 'unijoy';
+type InputMode = "english" | "avro" | "unijoy";
+type BijoyFontMode = "sutonny" | "tonny" | "raw";
 
 interface AvroBufferState {
   raw: string;
@@ -44,18 +45,27 @@ function getTextMetrics(text: string): { chars: number; words: number } {
   };
 }
 
+const FONT_MODE_LABELS: Record<BijoyFontMode, string> = {
+  sutonny: "SutonnyMJ",
+  tonny: "TonnyMJ",
+  raw: "ANSI Raw",
+};
+
 export function UnicodeBijoyPanel({
   incomingText,
   onSendToCleaner,
 }: UnicodeBijoyPanelProps) {
-  const [unicodeText, setUnicodeText] = useState('');
-  const [bijoyText, setBijoyText] = useState('');
-  const [inputMode, setInputMode] = useState<InputMode>('unijoy');
+  const [unicodeText, setUnicodeText] = useState("");
+  const [bijoyText, setBijoyText] = useState("");
+  const [inputMode, setInputMode] = useState<InputMode>("unijoy");
   const [autoConvert, setAutoConvert] = useState(true);
-  const [useSutonnyFont, setUseSutonnyFont] = useState(true);
-  const [copiedBox, setCopiedBox] = useState<'unicode' | 'bijoy' | null>(null);
+  const [bijoyFontMode, setBijoyFontMode] = useState<BijoyFontMode>("sutonny");
+  const [copiedBox, setCopiedBox] = useState<"unicode" | "bijoy" | null>(null);
   const [showCheatSheet, setShowCheatSheet] = useState(false);
-  const [avroPreview, setAvroPreview] = useState<{ raw: string; bangla: string } | null>(null);
+  const [avroPreview, setAvroPreview] = useState<{
+    raw: string;
+    bangla: string;
+  } | null>(null);
 
   const unicodeTextareaRef = useRef<HTMLTextAreaElement>(null);
   const avroBufferRef = useRef<AvroBufferState | null>(null);
@@ -76,7 +86,10 @@ export function UnicodeBijoyPanel({
     };
   }, [incomingText]);
 
-  const unicodeMetrics = useMemo(() => getTextMetrics(unicodeText), [unicodeText]);
+  const unicodeMetrics = useMemo(
+    () => getTextMetrics(unicodeText),
+    [unicodeText],
+  );
   const bijoyMetrics = useMemo(() => getTextMetrics(bijoyText), [bijoyText]);
 
   const resetAvroBuffer = () => {
@@ -110,11 +123,11 @@ export function UnicodeBijoyPanel({
 
   const handleClear = () => {
     resetAvroBuffer();
-    setUnicodeText('');
-    setBijoyText('');
+    setUnicodeText("");
+    setBijoyText("");
   };
 
-  const handleCopy = async (text: string, type: 'unicode' | 'bijoy') => {
+  const handleCopy = async (text: string, type: "unicode" | "bijoy") => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -131,13 +144,15 @@ export function UnicodeBijoyPanel({
     unicodeTextareaRef.current?.focus();
   };
 
-  const handleUnicodeKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleUnicodeKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const textarea = unicodeTextareaRef.current;
     if (!textarea) return;
 
     // 1. UniJoy Direct Keyboard Mode
-    if (inputMode === 'unijoy') {
+    if (inputMode === "unijoy") {
       const mappedChar = unijoyKeyMap[e.key];
       if (!mappedChar) return;
 
@@ -146,30 +161,39 @@ export function UnicodeBijoyPanel({
       const end = textarea.selectionEnd;
       const prevChar = unicodeText[start - 1];
 
-      if (prevChar === '্' && UNIJOY_VOWEL_COMBINATIONS[mappedChar]) {
+      if (prevChar === "্" && UNIJOY_VOWEL_COMBINATIONS[mappedChar]) {
         const replacement = UNIJOY_VOWEL_COMBINATIONS[mappedChar];
         const nextText =
-          unicodeText.slice(0, start - 1) + replacement + unicodeText.slice(end);
+          unicodeText.slice(0, start - 1) +
+          replacement +
+          unicodeText.slice(end);
         applyUnicodeUpdate(nextText);
         requestAnimationFrame(() => {
-          textarea.selectionStart = textarea.selectionEnd = start - 1 + replacement.length;
+          textarea.selectionStart = textarea.selectionEnd =
+            start - 1 + replacement.length;
         });
         return;
       }
 
-      const nextText = unicodeText.slice(0, start) + mappedChar + unicodeText.slice(end);
+      const nextText =
+        unicodeText.slice(0, start) + mappedChar + unicodeText.slice(end);
       applyUnicodeUpdate(nextText);
       requestAnimationFrame(() => {
-        textarea.selectionStart = textarea.selectionEnd = start + mappedChar.length;
+        textarea.selectionStart = textarea.selectionEnd =
+          start + mappedChar.length;
       });
       return;
     }
 
     // 2. Avro Phonetic Mode
-    if (inputMode === 'avro') {
-      if (e.key === 'Backspace') {
+    if (inputMode === "avro") {
+      if (e.key === "Backspace") {
         const buf = avroBufferRef.current;
-        if (buf && buf.raw.length > 0 && textarea.selectionStart === textarea.selectionEnd) {
+        if (
+          buf &&
+          buf.raw.length > 0 &&
+          textarea.selectionStart === textarea.selectionEnd
+        ) {
           const expectedEnd = buf.startPos + buf.lastConvertedLength;
           if (textarea.selectionStart === expectedEnd) {
             e.preventDefault();
@@ -218,7 +242,7 @@ export function UnicodeBijoyPanel({
 
           if (!isContinuingWord) {
             buf = {
-              raw: '',
+              raw: "",
               startPos: selStart,
               lastConvertedLength: 0,
             };
@@ -227,14 +251,16 @@ export function UnicodeBijoyPanel({
           // Commit buffer immediately on comma or space-like breaks if not '..'
           const nextRaw = buf!.raw + e.key;
           const nextConverted = convertAvroPhonetic(nextRaw);
-          const replaceEnd = isContinuingWord ? buf!.startPos + buf!.lastConvertedLength : selEnd;
+          const replaceEnd = isContinuingWord
+            ? buf!.startPos + buf!.lastConvertedLength
+            : selEnd;
 
           const nextText =
             unicodeText.slice(0, buf!.startPos) +
             nextConverted +
             unicodeText.slice(replaceEnd);
 
-          if (e.key === ',' && nextRaw !== ',,') {
+          if (e.key === "," && nextRaw !== ",,") {
             resetAvroBuffer();
           } else {
             avroBufferRef.current = {
@@ -260,14 +286,30 @@ export function UnicodeBijoyPanel({
 
       // Navigation / Enter / Tab keys finalize phonetic buffer
       if (
-        ['Enter', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(
-          e.key
-        )
+        [
+          "Enter",
+          "Tab",
+          "Escape",
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "Home",
+          "End",
+        ].includes(e.key)
       ) {
         resetAvroBuffer();
       }
     }
   };
+
+  // Resolve font class for Bijoy textarea
+  const bijoyFontClass =
+    !bijoyText || bijoyFontMode === "raw"
+      ? "font-mono text-sm sm:text-base"
+      : bijoyFontMode === "tonny"
+        ? "font-tonny text-xl"
+        : "font-bijoy text-xl";
 
   return (
     <div className="space-y-4">
@@ -292,7 +334,7 @@ export function UnicodeBijoyPanel({
           </label>
 
           <ToolButton
-            variant={showCheatSheet ? 'active' : 'secondary'}
+            variant={showCheatSheet ? "active" : "secondary"}
             onClick={() => setShowCheatSheet((prev) => !prev)}
           >
             <HelpCircle className="w-3.5 h-3.5" />
@@ -322,7 +364,40 @@ export function UnicodeBijoyPanel({
                 UniJoy Layout Tips
               </div>
               <p className="text-slate-600 dark:text-zinc-400 leading-relaxed">
-                Press <code className="px-1 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">g</code> for Hasanta (<code className="font-semibold">্</code>) to join consonants (e.g. <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">j g N</code> → ক্ষ). Press <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">g</code> followed by vowel kars (<code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">f d D s S a c C x X</code>) to write independent vowels (আ–ঔ). <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">z</code> = ্র, <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">Z</code> = ্য, <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">A</code> = র্, <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">G</code> = ।.
+                Press{" "}
+                <code className="px-1 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">
+                  g
+                </code>{" "}
+                for Hasanta (<code className="font-semibold">্</code>) to join
+                consonants (e.g.{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  j g N
+                </code>{" "}
+                → ক্ষ). Press{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  g
+                </code>{" "}
+                followed by vowel kars (
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  f d D s S a c C x X
+                </code>
+                ) to write independent vowels (আ–ঔ).{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  z
+                </code>{" "}
+                = ্র,{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  Z
+                </code>{" "}
+                = ্য,{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  A
+                </code>{" "}
+                = র্,{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  G
+                </code>{" "}
+                = ।.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -331,7 +406,39 @@ export function UnicodeBijoyPanel({
                 Avro Phonetic Tips
               </div>
               <p className="text-slate-600 dark:text-zinc-400 leading-relaxed">
-                Type phonetically in English: <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">ami bangla</code> → আমি বাংলা. Use capital <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">O</code> for ো-kar (<code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">sOnar</code> → সোনার), <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">kSh</code> for ক্ষ, <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">jNG</code> for জ্ঞ, <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">ng</code> for ং, <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">.</code> for ।, and <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">`</code> to break conjuncts.
+                Type phonetically in English:{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  ami bangla
+                </code>{" "}
+                → আমি বাংলা. Use capital{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  O
+                </code>{" "}
+                for ো-kar (
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  sOnar
+                </code>{" "}
+                → সোনার),{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  kSh
+                </code>{" "}
+                for ক্ষ,{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  jNG
+                </code>{" "}
+                for জ্ঞ,{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  ng
+                </code>{" "}
+                for ং,{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  .
+                </code>{" "}
+                for ।, and{" "}
+                <code className="px-1 rounded bg-slate-100 dark:bg-zinc-800">
+                  `
+                </code>{" "}
+                to break conjuncts.
               </p>
             </div>
           </div>
@@ -347,7 +454,7 @@ export function UnicodeBijoyPanel({
               <h2 className="text-lg font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                 ইউনিকোড (Unicode)
               </h2>
-              {avroPreview && inputMode === 'avro' && (
+              {avroPreview && inputMode === "avro" && (
                 <span className="text-[11px] px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-mono truncate max-w-35">
                   {avroPreview.raw} → {avroPreview.bangla}
                 </span>
@@ -356,14 +463,16 @@ export function UnicodeBijoyPanel({
 
             <button
               type="button"
-              onClick={() => handleCopy(unicodeText, 'unicode')}
+              onClick={() => handleCopy(unicodeText, "unicode")}
               disabled={!unicodeText}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/70 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed shrink-0"
             >
-              {copiedBox === 'unicode' ? (
+              {copiedBox === "unicode" ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-600 dark:text-emerald-400">কপি হয়েছে!</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    কপি হয়েছে!
+                  </span>
                 </>
               ) : (
                 <>
@@ -386,9 +495,9 @@ export function UnicodeBijoyPanel({
             >
               {(
                 [
-                  { id: 'english', label: 'English' },
-                  { id: 'avro', label: 'Avro' },
-                  { id: 'unijoy', label: 'UniJoy' },
+                  { id: "english", label: "English" },
+                  { id: "avro", label: "Avro" },
+                  { id: "unijoy", label: "UniJoy" },
                 ] as const
               ).map((mode) => (
                 <button
@@ -398,8 +507,8 @@ export function UnicodeBijoyPanel({
                   onClick={() => handleModeChange(mode.id)}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap ${
                     inputMode === mode.id
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100'
+                      ? "bg-emerald-600 text-white shadow-2xs"
+                      : "text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100"
                   }`}
                 >
                   {mode.label}
@@ -415,7 +524,7 @@ export function UnicodeBijoyPanel({
             onKeyDown={handleUnicodeKeyDown}
             onClick={resetAvroBuffer}
             onBlur={resetAvroBuffer}
-            placeholder="ইউনিকোড থেকে বিজয়ে কনভার্ট করতে এখানে লিখুন অথবা টেক্সট পেস্ট করুন..."
+            placeholder="ইউনিকোড থেকে বিজয়ে কনভার্ট করতে এখানে লিখুন অথবা টেক্সট পেস্ট করুন..."
             className="w-full h-80 sm:h-96 p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60 text-base text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 resize-y leading-relaxed"
           />
 
@@ -468,14 +577,16 @@ export function UnicodeBijoyPanel({
 
             <button
               type="button"
-              onClick={() => handleCopy(bijoyText, 'bijoy')}
+              onClick={() => handleCopy(bijoyText, "bijoy")}
               disabled={!bijoyText}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/70 text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed shrink-0"
             >
-              {copiedBox === 'bijoy' ? (
+              {copiedBox === "bijoy" ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-600 dark:text-emerald-400">কপি হয়েছে!</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    কপি হয়েছে!
+                  </span>
                 </>
               ) : (
                 <>
@@ -486,38 +597,52 @@ export function UnicodeBijoyPanel({
             </button>
           </div>
 
-          {/* Bijoy Font Preview Switch (matches height of left keyboard bar) */}
-          <div className="flex items-center justify-between gap-2 mb-3 px-3 py-1.5 min-h-11 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 text-xs">
+          {/* Bijoy Font Preview Switch (SutonnyMJ / TonnyMJ / ANSI Raw) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-3 py-1.5 min-h-11 rounded-xl bg-slate-50 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 text-xs">
             <span className="text-slate-500 dark:text-zinc-400 whitespace-nowrap">
-              Font Preview: <strong className="text-slate-700 dark:text-zinc-200">{useSutonnyFont ? 'SutonnyMJ' : 'ANSI Raw'}</strong>
+              Font Preview:
             </span>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-zinc-200 select-none whitespace-nowrap">
-              <input
-                type="checkbox"
-                checked={useSutonnyFont}
-                onChange={(e) => setUseSutonnyFont(e.target.checked)}
-                className="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer"
-              />
-              <span>SutonnyMJ</span>
-            </label>
+            <div
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 dark:bg-zinc-800/80 p-0.5"
+              role="group"
+              aria-label="Bijoy Font Preview Mode"
+            >
+              {(
+                [
+                  { id: "sutonny", label: "SutonnyMJ" },
+                  { id: "tonny", label: "TonnyMJ" },
+                  { id: "raw", label: "ANSI Raw" },
+                ] as const
+              ).map((font) => (
+                <button
+                  key={font.id}
+                  type="button"
+                  aria-pressed={bijoyFontMode === font.id}
+                  onClick={() => setBijoyFontMode(font.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                    bijoyFontMode === font.id
+                      ? "bg-emerald-600 text-white shadow-2xs"
+                      : "text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100"
+                  }`}
+                >
+                  {font.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <textarea
             value={bijoyText}
             onChange={(e) => applyBijoyUpdate(e.target.value)}
-            placeholder="বিজয় (SutonnyMJ) ফন্টের লেখা এখানে পেস্ট করুন অথবা ইউনিকোড থেকে রূপান্তর করুন..."
-            className={`w-full h-80 sm:h-96 p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60 text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 resize-y leading-relaxed ${
-              bijoyText && useSutonnyFont
-                ? 'font-bijoy text-xl'
-                : 'font-mono text-sm sm:text-base'
-            }`}
+            placeholder="বিজয় (SutonnyMJ / TonnyMJ) ফন্টের লেখা এখানে পেস্ট করুন অথবা ইউনিকোড থেকে রূপান্তর করুন..."
+            className={`w-full h-80 sm:h-96 p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60 text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 resize-y leading-relaxed ${bijoyFontClass}`}
           />
 
           <div className="mt-2.5 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
             <span>
               {bijoyMetrics.chars} characters · {bijoyMetrics.words} words
             </span>
-            <span>SutonnyMJ / ANSI</span>
+            <span>{FONT_MODE_LABELS[bijoyFontMode]} / ANSI</span>
           </div>
         </section>
       </div>
