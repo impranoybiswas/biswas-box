@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Binary, Braces, KeyRound, Regex } from 'lucide-react';
+import { Binary, Braces, CaseSensitive, KeyRound, Palette, Regex } from 'lucide-react';
 import type { DevToolkitTabId } from '@/utils/devTools';
 import {
   ToolPageContainer,
@@ -12,6 +12,8 @@ import { JsonToolkitTab } from './JsonToolkitTab';
 import { EncodingToolkitTab } from './EncodingToolkitTab';
 import { JwtDecoderTab } from './JwtDecoderTab';
 import { RegexPasswordTab } from './RegexPasswordTab';
+import { CaseConverterTab } from '@/components/dev/CaseConverterTab';
+import { ColorStudioTab } from '@/components/dev/ColorStudioTab';
 
 const TABS: Array<{
   id: DevToolkitTabId;
@@ -28,10 +30,29 @@ const TABS: Array<{
     shortLabel: 'Regex / Pass',
     icon: Regex,
   },
+  {
+    id: 'case-converter',
+    label: 'Case Converter',
+    shortLabel: 'Case',
+    icon: CaseSensitive,
+  },
+  {
+    id: 'color-studio',
+    label: 'Color Studio',
+    shortLabel: 'Colors',
+    icon: Palette,
+  },
 ];
 
 function normalizeTabParam(raw: string | null): DevToolkitTabId {
-  if (raw === 'encoding' || raw === 'jwt' || raw === 'regex-password' || raw === 'json') {
+  if (
+    raw === 'encoding' ||
+    raw === 'jwt' ||
+    raw === 'regex-password' ||
+    raw === 'case-converter' ||
+    raw === 'color-studio' ||
+    raw === 'json'
+  ) {
     return raw;
   }
   return 'json';
@@ -52,12 +73,12 @@ export function DevToolkitClient() {
     <ToolPageContainer>
       <ToolPageHeader
         title="All-in-One Dev Toolkit"
-        description="100% browser-based JSON formatter, Base64/URL tools, JWT decoder, Regex tester & CSPRNG passwords"
+        description="100% browser-based JSON formatter, Base64/URL tools, JWT decoder, Regex tester, Case Converter & Color Studio"
       />
 
       {/* Top Horizontal Tab Switcher (URL-synced) */}
       <div
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-xs w-full"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 p-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-xs w-full"
         role="tablist"
         aria-label="Developer Toolkit Utilities"
       >
@@ -90,6 +111,8 @@ export function DevToolkitClient() {
       {activeTab === 'encoding' && <EncodingToolkitTab />}
       {activeTab === 'jwt' && <JwtDecoderTab />}
       {activeTab === 'regex-password' && <RegexPasswordTab />}
+      {activeTab === 'case-converter' && <CaseConverterTab />}
+      {activeTab === 'color-studio' && <ColorStudioTab />}
     </ToolPageContainer>
   );
 }

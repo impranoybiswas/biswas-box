@@ -4,7 +4,13 @@
  * safe Regex evaluation, and CSPRNG password generation.
  */
 
-export type DevToolkitTabId = 'json' | 'encoding' | 'jwt' | 'regex-password';
+export type DevToolkitTabId =
+  | 'json'
+  | 'encoding'
+  | 'jwt'
+  | 'regex-password'
+  | 'case-converter'
+  | 'color-studio';
 export type JsonIndentOption = '2' | '4' | 'tab';
 
 export interface JsonProcessResult {

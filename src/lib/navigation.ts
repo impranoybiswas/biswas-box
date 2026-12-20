@@ -40,6 +40,8 @@ import {
   Gauge,
   HardDrive,
   Table2,
+  CaseSensitive,
+  Palette,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -615,6 +617,26 @@ export const TOOL_SUB_ITEMS: ToolSearchItem[] = [
     kind: 'tab',
     parentLabel: 'Dev Toolkit',
     keywords: 'regex regular expression password generator random',
+  },
+  {
+    id: 'tab-dev-case-converter',
+    label: 'Case Converter & Text Inspector',
+    description: '14 case styles, line sorting, cleanup & live word/char distribution',
+    href: '/tools/dev-toolkit?tab=case-converter',
+    icon: CaseSensitive,
+    kind: 'tab',
+    parentLabel: 'Dev Toolkit',
+    keywords: 'case converter camelCase snake_case kebab-case pascal sentence title sort lines',
+  },
+  {
+    id: 'tab-dev-color-studio',
+    label: 'Color Studio & Palette Generator',
+    description: 'Coolors-style palette generator, HEX/RGB/HSL/OKLCH/CMYK & WCAG CSS tester',
+    href: '/tools/dev-toolkit?tab=color-studio',
+    icon: Palette,
+    kind: 'tab',
+    parentLabel: 'Dev Toolkit',
+    keywords: 'color palette generator hex rgb hsl oklch cmyk contrast wcag css',
   },
 
   // Scientific Calculator (fx-991EX) Modes
