@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Atom,
   Calculator,
@@ -14,6 +14,8 @@ import {
   Grid3X3,
   History,
   Layers,
+  Maximize2,
+  Minimize2,
   MoveUpRight,
   Sigma,
   SlidersHorizontal,
@@ -201,6 +203,22 @@ export function ScientificCalculatorClient() {
 
   const [setupOpen, setSetupOpen] = useState(false);
   const [optnOpen, setOptnOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [mobileInspectorTab, setMobileInspectorTab] = useState<'history' | 'memory' | 'constants'>('history');
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isFullscreen]);
 
   // Expression & Result state
   const [expression, setExpression] = useState('sin(30) + √(2)/2');
@@ -620,66 +638,90 @@ export function ScientificCalculatorClient() {
   };
 
   return (
-    <ToolPageContainer>
-      <Suspense fallback={null}>
-        <TabQuerySync
-          paramKey="mode"
-          validValues={CALC_MODE_VALUES}
-          onSync={setMode}
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 h-dvh w-screen overflow-y-auto bg-slate-50 dark:bg-zinc-950 p-3 sm:p-5'
+          : ''
+      }
+    >
+      <ToolPageContainer className={isFullscreen ? 'max-w-7xl py-0 sm:py-0' : ''}>
+        <Suspense fallback={null}>
+          <TabQuerySync
+            paramKey="mode"
+            validValues={CALC_MODE_VALUES}
+            onSync={setMode}
+          />
+        </Suspense>
+
+        <ToolPageHeader
+          title="Scientific Calculator"
+          description="Casio fx-991EX ClassWiz inspired scientific, calculus, complex, matrix, vector, equation & stats suite."
+          actions={
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={cycleAngleUnit}
+                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 transition cursor-pointer"
+                title="Click to cycle angle unit"
+              >
+                {angleUnit}
+              </button>
+              <button
+                type="button"
+                onClick={cycleDisplayMode}
+                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400 transition cursor-pointer"
+                title="Click to cycle display notation"
+              >
+                {displayMode}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFullscreen((prev) => !prev)}
+                title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                className={`h-9 w-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer ${
+                  isFullscreen
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-4 h-4" />
+                ) : (
+                  <Maximize2 className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          }
         />
-      </Suspense>
 
-      <ToolPageHeader
-        title="Scientific Calculator"
-        description="Casio fx-991EX ClassWiz inspired scientific, calculus, complex, matrix, vector, equation & stats suite."
-        actions={
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={cycleAngleUnit}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 transition cursor-pointer"
-              title="Click to cycle angle unit"
-            >
-              {angleUnit}
-            </button>
-            <button
-              type="button"
-              onClick={cycleDisplayMode}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400 transition cursor-pointer"
-              title="Click to cycle display notation"
-            >
-              {displayMode}
-            </button>
-          </div>
-        }
-      />
-
-      {/* 8-Mode ClassWiz Menu Switcher */}
-      <nav
-        aria-label="Calculator Modes"
-        className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs"
-      >
-        {CALC_MODES.map((item) => {
-          const Icon = item.icon;
-          const active = mode === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setMode(item.id)}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                active
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100/80 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden lg:inline truncate">{item.label}</span>
-              <span className="lg:hidden truncate">{item.shortLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+        {/* 8-Mode ClassWiz Menu Switcher */}
+        <nav
+          aria-label="Calculator Modes"
+          className="flex overflow-x-auto sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs"
+        >
+          {CALC_MODES.map((item) => {
+            const Icon = item.icon;
+            const active = mode === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setMode(item.id)}
+                className={`inline-flex h-10 shrink-0 sm:shrink items-center justify-center gap-1.5 rounded-xl px-3 sm:px-2 text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                  active
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100/80 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden lg:inline truncate">{item.label}</span>
+                <span className="lg:hidden truncate">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
 
       {/* MODE 1: CALCULATE (Casio fx-991EX Hardware Body + Side Inspector) */}
       {mode === 'calc' && (
@@ -922,15 +964,15 @@ export function ScientificCalculatorClient() {
               </div>
             )}
 
-            {/* TOP CONTROL ROW: SHIFT, ALPHA, D-PAD, SETUP, OPTN */}
-            <div className="grid grid-cols-6 gap-1.5">
+            {/* TOP CONTROL ROW: SHIFT, ALPHA, D-PAD, OPTN, SET */}
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   setShiftActive((p) => !p);
                   setAlphaActive(false);
                 }}
-                className={`h-9 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                className={`h-10 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
                   shiftActive
                     ? 'border-amber-500 bg-amber-500 text-white shadow-xs'
                     : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -945,7 +987,7 @@ export function ScientificCalculatorClient() {
                   setAlphaActive((p) => !p);
                   setShiftActive(false);
                 }}
-                className={`h-9 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                className={`h-10 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
                   alphaActive
                     ? 'border-rose-500 bg-rose-500 text-white shadow-xs'
                     : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
@@ -954,70 +996,69 @@ export function ScientificCalculatorClient() {
                 ALPHA
               </button>
 
-              {/* 4-Way Navigation Controls */}
               <button
                 type="button"
-                onClick={() => handleCursorMove(-1)}
-                title="Cursor Left"
-                className="h-9 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
+                onClick={() => {
+                  setOptnOpen((p) => !p);
+                  setSetupOpen(false);
+                }}
+                className={`h-10 rounded-xl border text-[11px] font-bold cursor-pointer sm:order-5 ${
+                  optnOpen
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200'
+                }`}
               >
-                <ChevronLeft className="w-4 h-4" />
+                OPTN
               </button>
-              <div className="grid grid-cols-2 gap-1">
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSetupOpen((p) => !p);
+                  setOptnOpen(false);
+                }}
+                className={`h-10 rounded-xl border text-[11px] font-bold cursor-pointer sm:order-6 ${
+                  setupOpen
+                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                    : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200'
+                }`}
+              >
+                SETUP
+              </button>
+
+              {/* 4-Way Navigation Controls */}
+              <div className="col-span-4 sm:col-span-2 sm:order-3 grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleCursorMove(-1)}
+                  title="Cursor Left"
+                  className="h-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => handleHistoryStep('up')}
                   title="Previous History"
-                  className="h-9 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
+                  className="h-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
                 >
-                  <ChevronUp className="w-3.5 h-3.5" />
+                  <ChevronUp className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleHistoryStep('down')}
                   title="Next History"
-                  className="h-9 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
+                  className="h-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
                 >
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCursorMove(1)}
-                title="Cursor Right"
-                className="h-9 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOptnOpen((p) => !p);
-                    setSetupOpen(false);
-                  }}
-                  className={`h-9 rounded-xl border text-[10px] font-bold cursor-pointer ${
-                    optnOpen
-                      ? 'border-emerald-500 bg-emerald-600 text-white'
-                      : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200'
-                  }`}
-                >
-                  OPTN
+                  <ChevronDown className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSetupOpen((p) => !p);
-                    setOptnOpen(false);
-                  }}
-                  className={`h-9 rounded-xl border text-[10px] font-bold cursor-pointer ${
-                    setupOpen
-                      ? 'border-emerald-500 bg-emerald-600 text-white'
-                      : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200'
-                  }`}
+                  onClick={() => handleCursorMove(1)}
+                  title="Cursor Right"
+                  className="h-10 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-center text-slate-700 dark:text-zinc-200 hover:border-emerald-500 cursor-pointer"
                 >
-                  SET
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -1091,9 +1132,37 @@ export function ScientificCalculatorClient() {
           </ToolCard>
 
           {/* RIGHT PANEL: Memory Registers + Constants + History Tape */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 space-y-4 sm:space-y-5">
+            {/* Mobile Switcher for Side Panels */}
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 lg:hidden">
+              {(
+                [
+                  { id: 'history', label: `Tape (${history.length})` },
+                  { id: 'memory', label: 'Memory' },
+                  { id: 'constants', label: 'Constants' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMobileInspectorTab(tab.id)}
+                  className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                    mobileInspectorTab === tab.id
+                      ? 'bg-emerald-600 text-white'
+                      : 'text-slate-600 dark:text-zinc-400'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             {/* Memory Registers */}
-            <ToolCard className="space-y-3">
+            <ToolCard
+              className={`space-y-3 ${
+                mobileInspectorTab === 'memory' ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   Memory Variables ({stoActive ? 'Click var to STORE' : 'Click to insert'})
@@ -1128,7 +1197,11 @@ export function ScientificCalculatorClient() {
             </ToolCard>
 
             {/* Scientific Constants Quick Insert */}
-            <ToolCard className="space-y-2.5">
+            <ToolCard
+              className={`space-y-2.5 ${
+                mobileInspectorTab === 'constants' ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 <Atom className="w-3.5 h-3.5 text-emerald-500" />
                 <span>Physical Constants</span>
@@ -1154,7 +1227,11 @@ export function ScientificCalculatorClient() {
             </ToolCard>
 
             {/* History Tape */}
-            <ToolCard className="space-y-3">
+            <ToolCard
+              className={`space-y-3 ${
+                mobileInspectorTab === 'history' ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   <History className="w-3.5 h-3.5 text-emerald-500" />
@@ -1219,5 +1296,6 @@ export function ScientificCalculatorClient() {
       {mode === 'stats' && <StatsModePanel />}
       {mode === 'table' && <TableModePanel angleUnit={angleUnit} />}
     </ToolPageContainer>
+    </div>
   );
 }

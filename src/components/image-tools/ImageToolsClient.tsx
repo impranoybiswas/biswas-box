@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   Lock,
   Maximize2,
+  Minimize2,
   PenTool,
   Redo2,
   RefreshCw,
@@ -176,6 +177,21 @@ export function ImageToolsClient() {
   // Processed output preview
   const [processed, setProcessed] = useState<ProcessedOutputState | null>(null);
   const [compareOriginal, setCompareOriginal] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isFullscreen]);
 
   // Non-destructive Layers, Masking & Watermark + Undo/Redo history
   const [layerStudio, setLayerStudio] = useState<LayerStudioState>(
@@ -828,10 +844,42 @@ export function ImageToolsClient() {
       : 0;
 
   return (
-    <ToolPageContainer>
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 h-dvh w-screen overflow-y-auto bg-slate-50 dark:bg-zinc-950 p-3 sm:p-5'
+          : ''
+      }
+    >
+    <ToolPageContainer className={isFullscreen ? 'max-w-7xl py-0 sm:py-0' : ''}>
       <ToolPageHeader
         title="All-in-One Image Tools Studio"
         description="100% client-side HTML5 Canvas editor — single precision edits, batch processing, Image to SVG & Collage Maker"
+        actions={
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((prev) => !prev)}
+            title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
+              isFullscreen
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:border-emerald-400/70'
+            }`}
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Exit Fullscreen</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-4 h-4" />
+                <span className="hidden sm:inline">Fullscreen</span>
+              </>
+            )}
+          </button>
+        }
       />
 
       {/* Mode Switcher Bar */}
@@ -1790,5 +1838,6 @@ export function ImageToolsClient() {
         </>
       )}
     </ToolPageContainer>
+    </div>
   );
 }

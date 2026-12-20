@@ -17,8 +17,11 @@ import {
   FileJson,
   Film,
   ImagePlus,
+  Info,
   Layers,
   Lock,
+  Maximize2,
+  Minimize2,
   Move,
   Palette,
   Pencil,
@@ -32,6 +35,7 @@ import {
   Unlock,
   Upload,
   Wand2,
+  X,
 } from 'lucide-react';
 import { ToolButton, ToolPageContainer, ToolPageHeader } from '@/components/ui/ToolUI';
 import { MotionTimeline } from './MotionTimeline';
@@ -84,7 +88,23 @@ export function MotionMakerClient() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('transform');
   const [mobileTab, setMobileTab] = useState<MobileStudioTab>('layers');
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isFullscreen]);
 
   // Undo / Redo history
   const [history, setHistory] = useState<MotionProject[]>([DEFAULT_PROJECT]);
@@ -105,6 +125,7 @@ export function MotionMakerClient() {
   const layerImageInputRef = useRef<HTMLInputElement>(null);
   const bgImageInputRef = useRef<HTMLInputElement>(null);
   const jsonImportInputRef = useRef<HTMLInputElement>(null);
+  const textEditorRef = useRef<HTMLTextAreaElement>(null);
   const objectUrlsRef = useRef<Set<string>>(new Set());
   const idCounterRef = useRef(0);
 
@@ -938,15 +959,6 @@ export function MotionMakerClient() {
     if (selectedLayer.type === 'text') {
       return (
         <div className="space-y-3 text-xs">
-          <textarea
-            rows={2}
-            value={selectedLayer.text}
-            onChange={(e) => updateLayer(selectedLayer.id, { text: e.target.value })}
-            onBlur={() => pushHistory(project)}
-            placeholder="Type Bangla or English text..."
-            className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-2.5 text-xs focus:border-emerald-500 focus:outline-none"
-          />
-
           <div className="grid grid-cols-2 gap-2">
             <select
               value={selectedLayer.fontFamily}
@@ -1568,12 +1580,47 @@ export function MotionMakerClient() {
   );
 
   return (
-    <ToolPageContainer className="max-w-7xl space-y-4">
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 h-dvh w-screen overflow-y-auto bg-slate-50 dark:bg-zinc-950 p-3 sm:p-5'
+          : ''
+      }
+    >
+    <ToolPageContainer className={isFullscreen ? 'max-w-7xl py-0 sm:py-0 space-y-4' : 'max-w-7xl space-y-4'}>
       <ToolPageHeader
         title="Motion Maker"
         description="100% browser-based keyframe motion graphics studio — animate Bangla & English text, shapes, and logos & export MP4/WebM."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowGuideModal(true)}
+              title="Quick Tutorial & Shortcuts"
+              aria-label="Quick Tutorial"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
+                isFullscreen
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70'
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
+            </button>
+
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
@@ -1695,7 +1742,7 @@ export function MotionMakerClient() {
                 {ratioMeta.label} · {ratioMeta.w1080}×{ratioMeta.h1080}
               </span>
             </span>
-            <span>Drag layers on canvas</span>
+            <span>Double-click text to edit · Drag to move</span>
           </div>
 
           <div className="w-full min-h-64 sm:min-h-96 rounded-xl bg-slate-100/80 dark:bg-zinc-950/80 border border-slate-200/70 dark:border-zinc-800 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
@@ -1705,6 +1752,12 @@ export function MotionMakerClient() {
               onPointerMove={handleStagePointerMove}
               onPointerUp={handleStagePointerUp}
               onPointerCancel={handleStagePointerUp}
+              onDoubleClick={() => {
+                if (selectedLayer?.type === 'text') {
+                  setMobileTab('style');
+                  setTimeout(() => textEditorRef.current?.focus(), 0);
+                }
+              }}
               style={{
                 touchAction: 'none',
                 aspectRatio: `${ratioMeta.w1080} / ${ratioMeta.h1080}`,
@@ -1716,6 +1769,25 @@ export function MotionMakerClient() {
 
         {/* Desktop RIGHT: Tabbed Inspector */}
         <aside className="hidden xl:block xl:col-span-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-4 shadow-xs space-y-3.5">
+          {selectedLayer?.type === 'text' && (
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Text Content
+              </label>
+              <textarea
+                ref={textEditorRef}
+                rows={2}
+                value={selectedLayer.text}
+                onChange={(e) =>
+                  updateLayer(selectedLayer.id, { text: e.target.value })
+                }
+                onBlur={() => pushHistory(project)}
+                placeholder="Type Bangla or English text..."
+                className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-2.5 text-xs sm:text-sm text-slate-900 dark:text-zinc-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60">
             {(
               [
@@ -1814,9 +1886,30 @@ export function MotionMakerClient() {
           })}
         </div>
 
-        {mobileTab === 'layers'
-          ? renderLayersAndBg()
-          : renderInspectorContent(mobileTab)}
+        {mobileTab === 'layers' ? (
+          renderLayersAndBg()
+        ) : (
+          <div className="space-y-3">
+            {selectedLayer?.type === 'text' && (
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Text Content
+                </label>
+                <textarea
+                  rows={2}
+                  value={selectedLayer.text}
+                  onChange={(e) =>
+                    updateLayer(selectedLayer.id, { text: e.target.value })
+                  }
+                  onBlur={() => pushHistory(project)}
+                  placeholder="Type Bangla or English text..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 p-2.5 text-xs text-slate-900 dark:text-zinc-100 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                />
+              </div>
+            )}
+            {renderInspectorContent(mobileTab)}
+          </div>
+        )}
       </div>
 
       {/* Export Modal */}
@@ -1826,6 +1919,84 @@ export function MotionMakerClient() {
         imageCache={imageCache}
         onClose={() => setShowExportModal(false)}
       />
+
+      {/* Quick Tutorial Modal */}
+      {showGuideModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="motion-guide-title"
+          onClick={() => setShowGuideModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <Info className="w-4 h-4" />
+                </div>
+                <h2
+                  id="motion-guide-title"
+                  className="text-base font-bold text-slate-900 dark:text-zinc-100"
+                >
+                  Motion Maker — Quick Guide
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGuideModal(false)}
+                aria-label="Close guide"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+              <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                  1. Add &amp; Edit Text / Shapes / Logos
+                </div>
+                <p>
+                  Click <strong>+ Text</strong>, <strong>+ Shape</strong>, or <strong>+ Image</strong>. Select any text layer (or double-click it on the canvas) to edit Bangla or English text immediately in the <strong>Text Content</strong> box.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                  2. Animate with Presets or Keyframes (◆)
+                </div>
+                <p>
+                  Use <strong>Animate</strong> for one-click In/Exit animations (<em>Fade In, Typewriter, Slide Up, Pop</em>), or click the <strong>◆</strong> diamond next to X/Y/Scale/Rotation/Opacity at different timeline timestamps for custom motion.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                  3. Timeline, Shortcuts &amp; Export
+                </div>
+                <p>
+                  Drag timeline bars to adjust start/end timing. Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Space</kbd> to Play/Pause, <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Ctrl+Z</kbd> to Undo, and click <strong>Export Video</strong> to render MP4/WebM 100% locally.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowGuideModal(false)}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </ToolPageContainer>
+    </div>
   );
 }
