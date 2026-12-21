@@ -43,6 +43,7 @@ import {
   CaseSensitive,
   Palette,
   Film,
+  Clapperboard,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -187,6 +188,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/motion-maker',
     description: 'Keyframe motion graphics studio & MP4/WebM video exporter',
     icon: Film,
+    category: 'Document & Media',
+  },
+  {
+    id: 'cartoon-studio',
+    label: '2D Cartoon Studio',
+    shortLabel: 'Cartoon',
+    href: '/tools/cartoon-studio',
+    description: '2D animated story studio with characters, lip-sync & MP4 export',
+    icon: Clapperboard,
     category: 'Document & Media',
   },
 
