@@ -6,7 +6,9 @@
  * - Frame-by-frame WebCodecs H.264 + mp4-muxer MP4 export with MediaRecorder WebM fallback
  */
 
-import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { exportCanvasVideo, isWebCodecsSupported } from './videoExport';
+
+export { isWebCodecsSupported };
 
 export type AspectRatioPreset = '9:16' | '16:9' | '1:1' | '4:5';
 
@@ -819,14 +821,6 @@ export function hitTestLayer(
   return null;
 }
 
-export function isWebCodecsSupported(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof VideoEncoder !== 'undefined' &&
-    typeof VideoFrame !== 'undefined'
-  );
-}
-
 export interface VideoExportOptions {
   resolution: '720p' | '1080p';
   fps: 30 | 60;
@@ -838,31 +832,6 @@ const BITRATE_MAP: Record<VideoExportOptions['quality'], number> = {
   high: 8_000_000,
   ultra: 14_000_000,
 };
-
-async function findSupportedAvcCodec(
-  width: number,
-  height: number,
-  bitrate: number,
-  fps: number
-): Promise<string | null> {
-  if (!isWebCodecsSupported()) return null;
-  const candidates = ['avc1.4d002a', 'avc1.640028', 'avc1.42001f', 'avc1.42E01E'];
-  for (const codec of candidates) {
-    try {
-      const support = await VideoEncoder.isConfigSupported({
-        codec,
-        width,
-        height,
-        bitrate,
-        framerate: fps,
-      });
-      if (support.supported) return codec;
-    } catch {
-      // Try next profile
-    }
-  }
-  return null;
-}
 
 /**
  * Offline frame-by-frame video export using WebCodecs + mp4-muxer,
@@ -877,110 +846,18 @@ export async function exportMotionVideo(
   const ratio = ASPECT_RATIOS[project.aspectRatio];
   const width = options.resolution === '1080p' ? ratio.w1080 : ratio.w720;
   const height = options.resolution === '1080p' ? ratio.h1080 : ratio.h720;
-  const fps = options.fps;
-  const totalFrames = Math.max(1, Math.round(project.duration * fps));
-  const bitrate = BITRATE_MAP[options.quality];
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Could not initialize offscreen 2D canvas.');
-  }
-
-  const avcCodec =
-    project.background.type === 'transparent'
-      ? null
-      : await findSupportedAvcCodec(width, height, bitrate, fps);
-
-  if (avcCodec) {
-    const target = new ArrayBufferTarget();
-    const muxer = new Muxer({
-      target,
-      video: {
-        codec: 'avc',
-        width,
-        height,
-        frameRate: fps,
-      },
-      fastStart: 'in-memory',
-    });
-
-    let encoderError: Error | null = null;
-    const encoder = new VideoEncoder({
-      output: (chunk, meta) => {
-        muxer.addVideoChunk(chunk, meta);
-      },
-      error: (err) => {
-        encoderError = err instanceof Error ? err : new Error(String(err));
-      },
-    });
-
-    encoder.configure({
-      codec: avcCodec,
-      width,
-      height,
-      bitrate,
-      framerate: fps,
-    });
-
-    const frameDurationUs = Math.round(1_000_000 / fps);
-
-    for (let i = 0; i < totalFrames; i += 1) {
-      if (encoderError) throw encoderError;
-      const time = i / fps;
-      renderMotionFrame(ctx, width, height, project, time, imageCache, null);
-
-      const frame = new VideoFrame(canvas, {
-        timestamp: i * frameDurationUs,
-        duration: frameDurationUs,
-      });
-      encoder.encode(frame, { keyFrame: i % fps === 0 });
-      frame.close();
-
-      onProgress(i + 1, totalFrames);
-      if (i % 4 === 0) {
-        await new Promise((r) => setTimeout(r, 0));
-      }
-    }
-
-    await encoder.flush();
-    encoder.close();
-    muxer.finalize();
-
-    return {
-      blob: new Blob([target.buffer], { type: 'video/mp4' }),
-      ext: 'mp4',
-      mimeType: 'video/mp4',
-    };
-  }
-
-  // Fallback: MediaRecorder WebM
-  const stream = canvas.captureStream(fps);
-  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-    ? 'video/webm;codecs=vp9'
-    : 'video/webm';
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data.size > 0) chunks.push(e.data);
-  };
-
-  const donePromise = new Promise<Blob>((resolve) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+  return exportCanvasVideo({
+    width,
+    height,
+    fps: options.fps,
+    durationSec: project.duration,
+    bitrate: BITRATE_MAP[options.quality],
+    preferAlphaWebm: project.background.type === 'transparent',
+    renderFrame: (ctx, timeSec) =>
+      renderMotionFrame(ctx, width, height, project, timeSec, imageCache, null),
+    onProgress,
   });
-
-  recorder.start();
-  const intervalMs = 1000 / fps;
-  for (let i = 0; i < totalFrames; i += 1) {
-    renderMotionFrame(ctx, width, height, project, i / fps, imageCache, null);
-    onProgress(i + 1, totalFrames);
-    await new Promise((r) => setTimeout(r, intervalMs));
-  }
-  recorder.stop();
-  const blob = await donePromise;
-  return { blob, ext: 'webm', mimeType };
 }
 
 /**

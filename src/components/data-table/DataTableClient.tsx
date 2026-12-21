@@ -25,7 +25,6 @@ import {
   ArrowUp,
   ArrowUpDown,
   BarChart3,
-  Check,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -48,7 +47,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { ToolButton, ToolCard, ToolPageContainer, ToolPageHeader } from '@/components/ui/ToolUI';
+import { ToolButton, ToolCard, ToolPageContainer, ToolPageHeader, ToolToast } from '@/components/ui/ToolUI';
 import {
   collectColumns,
   computeNumericColumnStats,
@@ -1239,16 +1238,7 @@ export function DataTableClient() {
         </div>
       )}
 
-      {/* Floating Toast Notification */}
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-slate-900 dark:bg-zinc-800 text-white px-4 py-2.5 text-xs font-medium shadow-lg print:hidden"
-        >
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toast.message}</span>
-        </div>
-      )}
+      <ToolToast message={toast?.message ?? null} />
     </ToolPageContainer>
   );
 }

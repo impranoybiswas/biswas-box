@@ -23,7 +23,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
-import { ToolButton, ToolCard } from '@/components/ui/ToolUI';
+import { ToolButton, ToolCard, ToolToast } from '@/components/ui/ToolUI';
 import {
   DEFAULT_PALETTE,
   downloadPalettePng,
@@ -876,16 +876,7 @@ export function ColorStudioTab() {
         </ToolCard>
       </div>
 
-      {/* Floating Toast */}
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-slate-900 dark:bg-zinc-800 text-white px-4 py-2.5 text-xs font-medium shadow-lg"
-        >
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <ToolToast message={toast} />
     </div>
   );
 }

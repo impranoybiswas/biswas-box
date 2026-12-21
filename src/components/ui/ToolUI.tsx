@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Info, Maximize2, Minimize2, X } from 'lucide-react';
+import { Check, Info, Maximize2, Minimize2, X } from 'lucide-react';
 
 interface ToolPageContainerProps {
   children: React.ReactNode;
@@ -126,88 +126,155 @@ export function ToolPageHeader({
         </div>
       </header>
 
-      {showGuide && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tool-guide-title"
-          onClick={() => setShowGuide(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Info className="w-4 h-4" />
-                </div>
-                <h2
-                  id="tool-guide-title"
-                  className="text-base font-bold text-slate-900 dark:text-zinc-100 truncate"
-                >
-                  {title} — Quick Guide
-                </h2>
+      <ToolModal
+        open={showGuide}
+        onClose={() => setShowGuide(false)}
+        title={`${title} — Quick Guide`}
+        icon={<Info className="w-4 h-4" />}
+      >
+        <div className="space-y-2.5 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+          {description && (
+            <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+              <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                Overview
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowGuide(false)}
-                aria-label="Close guide"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <p>{description}</p>
             </div>
+          )}
 
-            <div className="space-y-2.5 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-              {description && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
-                  <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
-                    Overview
-                  </div>
-                  <p>{description}</p>
-                </div>
-              )}
-
-              {guideSteps && guideSteps.length > 0 ? (
-                guideSteps.map((step) => (
-                  <div
-                    key={step.title}
-                    className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3"
-                  >
-                    <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
-                      {step.title}
-                    </div>
-                    <p>{step.body}</p>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
-                  <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
-                    Tips &amp; Privacy
-                  </div>
-                  <p>
-                    Runs locally in your browser. Use the <strong>Fullscreen</strong> button in the header for a distraction-free workspace, or press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Esc</kbd> to exit.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowGuide(false)}
-                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+          {guideSteps && guideSteps.length > 0 ? (
+            guideSteps.map((step) => (
+              <div
+                key={step.title}
+                className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3"
               >
-                Got it
-              </button>
+                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                  {step.title}
+                </div>
+                <p>{step.body}</p>
+              </div>
+            ))
+          ) : (
+            <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+              <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                Tips &amp; Privacy
+              </div>
+              <p>
+                Runs locally in your browser. Use the <strong>Fullscreen</strong> button in the header for a distraction-free workspace, or press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Esc</kbd> to exit.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end pt-1">
+          <button
+            type="button"
+            onClick={() => setShowGuide(false)}
+            className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            Got it
+          </button>
+        </div>
+      </ToolModal>
+    </>
+  );
+}
+
+interface ToolModalProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  icon?: React.ReactNode;
+  maxWidthClass?: string;
+  disableClose?: boolean;
+  children: React.ReactNode;
+}
+
+/**
+ * Shared accessible modal dialog used across Biswas Box tools.
+ */
+export function ToolModal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  icon,
+  maxWidthClass = 'max-w-lg',
+  disableClose = false,
+  children,
+}: ToolModalProps) {
+  useEffect(() => {
+    if (!open || disableClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, disableClose, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+      onClick={() => !disableClose && onClose()}
+    >
+      <div
+        className={`w-full ${maxWidthClass} rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {icon && (
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                {icon}
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100 truncate">
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                  {subtitle}
+                </p>
+              )}
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={disableClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 disabled:opacity-40 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      )}
-    </>
+
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shared floating toast notification used across Biswas Box tools.
+ */
+export function ToolToast({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div
+      role="status"
+      className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-slate-900 dark:bg-zinc-800 text-white px-4 py-2.5 text-xs font-medium shadow-lg print:hidden"
+    >
+      <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+      <span>{message}</span>
+    </div>
   );
 }
 

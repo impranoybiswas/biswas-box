@@ -84,7 +84,7 @@ export function useUserPreferences(): UserPreferencesState {
 
   const togglePinnedTool = useCallback(
     (toolId: string) => {
-      const current = userId ? cloudPinned ?? EMPTY_TOOLS : localPinned;
+      const current = userId ? cloudPinned ?? localPinned : localPinned;
       const exists = current.includes(toolId);
       const next = exists
         ? current.filter((id) => id !== toolId)
