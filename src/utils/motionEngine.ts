@@ -56,10 +56,27 @@ export const EASING_OPTIONS: Array<{ value: EasingType; label: string }> = [
 
 export type AnimatableProperty = 'x' | 'y' | 'scale' | 'rotation' | 'opacity';
 
+export type AnimatableStyleProperty =
+  | 'fontSize'
+  | 'letterSpacing'
+  | 'width'
+  | 'height'
+  | 'cornerRadius'
+  | 'strokeWidth';
+
+export type AnimatableColorProperty = 'color' | 'fillColor' | 'strokeColor';
+
 export interface Keyframe {
   id: string;
   time: number; // seconds
   value: number;
+  easing: EasingType;
+}
+
+export interface ColorKeyframe {
+  id: string;
+  time: number; // seconds
+  value: string; // #rrggbb
   easing: EasingType;
 }
 
@@ -124,6 +141,8 @@ export interface MotionLayerBase {
   rotation: number; // -360..360
   opacity: number; // 0..100
   keyframes: Record<AnimatableProperty, Keyframe[]>;
+  styleKeyframes?: Partial<Record<AnimatableStyleProperty, Keyframe[]>>;
+  colorKeyframes?: Partial<Record<AnimatableColorProperty, ColorKeyframe[]>>;
   inDuration: number; // 0.3..2.0
   outPreset: ExitPreset;
   outDuration: number; // 0.3..2.0
@@ -191,7 +210,7 @@ export const GRADIENT_PRESETS: GradientPreset[] = [
 ];
 
 export interface BackgroundConfig {
-  type: 'solid' | 'gradient' | 'image';
+  type: 'solid' | 'gradient' | 'image' | 'transparent';
   color: string;
   gradientId: string;
   imageUrl: string | null;
@@ -275,6 +294,41 @@ export function interpolateProperty(
   return baseValue;
 }
 
+export function interpolateColor(
+  baseHex: string,
+  keyframes: ColorKeyframe[] | undefined,
+  time: number
+): string {
+  if (!keyframes || keyframes.length === 0) return baseHex;
+  const sorted = [...keyframes].sort((a, b) => a.time - b.time);
+  if (time <= sorted[0].time) return sorted[0].value;
+  if (time >= sorted[sorted.length - 1].time) return sorted[sorted.length - 1].value;
+
+  const parseHex = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '').padEnd(6, '0');
+    const num = parseInt(clean.slice(0, 6), 16);
+    if (Number.isNaN(num)) return [255, 255, 255];
+    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+  };
+
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const k1 = sorted[i];
+    const k2 = sorted[i + 1];
+    if (time >= k1.time && time <= k2.time) {
+      const span = Math.max(0.0001, k2.time - k1.time);
+      const eased = applyEasing((time - k1.time) / span, k2.easing);
+      const [r1, g1, b1] = parseHex(k1.value);
+      const [r2, g2, b2] = parseHex(k2.value);
+      const toH = (v: number) =>
+        Math.max(0, Math.min(255, Math.round(v)))
+          .toString(16)
+          .padStart(2, '0');
+      return `#${toH(r1 + (r2 - r1) * eased)}${toH(g1 + (g2 - g1) * eased)}${toH(b1 + (b2 - b1) * eased)}`;
+    }
+  }
+  return baseHex;
+}
+
 export interface EvaluatedLayerState {
   active: boolean;
   x: number;
@@ -284,12 +338,34 @@ export interface EvaluatedLayerState {
   opacity: number;
   charProgress: number;
   letterSpacingBoost: number;
+  fontSize: number;
+  letterSpacing: number;
+  width: number;
+  height: number;
+  cornerRadius: number;
+  strokeWidth: number;
+  color: string;
+  fillColor: string;
+  strokeColor: string;
 }
 
 export function evaluateLayerAtTime(
   layer: MotionLayer,
   time: number
 ): EvaluatedLayerState {
+  const sk = layer.styleKeyframes;
+  const ck = layer.colorKeyframes;
+
+  const baseFontSize = layer.type === 'text' ? layer.fontSize : 64;
+  const baseLetterSpacing = layer.type === 'text' ? layer.letterSpacing : 0;
+  const baseWidth = layer.type === 'text' ? 0.5 : layer.width;
+  const baseHeight = layer.type === 'text' ? 0.2 : layer.height;
+  const baseCornerRadius = layer.type === 'shape' ? layer.cornerRadius : 0;
+  const baseStrokeWidth = layer.type === 'image' ? 0 : layer.strokeWidth;
+  const baseColor = layer.type === 'text' ? layer.color : '#ffffff';
+  const baseFillColor = layer.type === 'shape' ? layer.fillColor : '#10b981';
+  const baseStrokeColor = layer.type === 'image' ? '#000000' : layer.strokeColor;
+
   if (!layer.visible || time < layer.startTime || time > layer.endTime) {
     return {
       active: false,
@@ -300,6 +376,15 @@ export function evaluateLayerAtTime(
       opacity: 0,
       charProgress: 1,
       letterSpacingBoost: 0,
+      fontSize: baseFontSize,
+      letterSpacing: baseLetterSpacing,
+      width: baseWidth,
+      height: baseHeight,
+      cornerRadius: baseCornerRadius,
+      strokeWidth: baseStrokeWidth,
+      color: baseColor,
+      fillColor: baseFillColor,
+      strokeColor: baseStrokeColor,
     };
   }
 
@@ -308,6 +393,23 @@ export function evaluateLayerAtTime(
   let scale = interpolateProperty(layer.scale, layer.keyframes.scale, time);
   let rotation = interpolateProperty(layer.rotation, layer.keyframes.rotation, time);
   let opacity = interpolateProperty(layer.opacity, layer.keyframes.opacity, time);
+  const fontSize = interpolateProperty(baseFontSize, sk?.fontSize ?? [], time);
+  const letterSpacing = interpolateProperty(
+    baseLetterSpacing,
+    sk?.letterSpacing ?? [],
+    time
+  );
+  const width = interpolateProperty(baseWidth, sk?.width ?? [], time);
+  const height = interpolateProperty(baseHeight, sk?.height ?? [], time);
+  const cornerRadius = interpolateProperty(
+    baseCornerRadius,
+    sk?.cornerRadius ?? [],
+    time
+  );
+  const strokeWidth = interpolateProperty(baseStrokeWidth, sk?.strokeWidth ?? [], time);
+  const color = interpolateColor(baseColor, ck?.color, time);
+  const fillColor = interpolateColor(baseFillColor, ck?.fillColor, time);
+  const strokeColor = interpolateColor(baseStrokeColor, ck?.strokeColor, time);
   let charProgress = 1;
   let letterSpacingBoost = 0;
 
@@ -399,6 +501,15 @@ export function evaluateLayerAtTime(
     opacity: Math.max(0, Math.min(100, opacity)),
     charProgress,
     letterSpacingBoost,
+    fontSize: Math.max(8, fontSize),
+    letterSpacing,
+    width: Math.max(0.02, width),
+    height: Math.max(0.01, height),
+    cornerRadius: Math.max(0, cornerRadius),
+    strokeWidth: Math.max(0, strokeWidth),
+    color,
+    fillColor,
+    strokeColor,
   };
 }
 
@@ -452,7 +563,9 @@ export function renderMotionFrame(
 ) {
   // 1. Background
   const bg = project.background;
-  if (bg.type === 'gradient') {
+  if (bg.type === 'transparent') {
+    ctx.clearRect(0, 0, width, height);
+  } else if (bg.type === 'gradient') {
     const preset =
       GRADIENT_PRESETS.find((g) => g.id === bg.gradientId) ?? GRADIENT_PRESETS[0];
     const grad =
@@ -524,9 +637,9 @@ export function renderMotionFrame(
               .join('')
           : fullText;
       const lines = (visibleChars || ' ').split(/\r?\n/);
-      const fontPx = Math.max(10, layer.fontSize * refScale);
+      const fontPx = Math.max(10, state.fontSize * refScale);
       const lineH = fontPx * layer.lineHeight;
-      const spacing = (layer.letterSpacing + state.letterSpacingBoost) * refScale;
+      const spacing = (state.letterSpacing + state.letterSpacingBoost) * refScale;
 
       ctx.font = `${layer.fontWeight} ${fontPx}px ${resolveFontCss(layer.fontFamily)}`;
       ctx.textAlign = layer.align;
@@ -549,18 +662,18 @@ export function renderMotionFrame(
       const startY = -((lines.length - 1) * lineH) / 2;
       lines.forEach((line, idx) => {
         const ly = startY + idx * lineH;
-        if (layer.strokeWidth > 0) {
-          ctx.lineWidth = layer.strokeWidth * refScale * 2;
-          ctx.strokeStyle = layer.strokeColor;
+        if (state.strokeWidth > 0) {
+          ctx.lineWidth = state.strokeWidth * refScale * 2;
+          ctx.strokeStyle = state.strokeColor;
           ctx.lineJoin = 'round';
           ctx.strokeText(line, 0, ly);
         }
-        ctx.fillStyle = layer.color;
+        ctx.fillStyle = state.color;
         ctx.fillText(line, 0, ly);
       });
     } else if (layer.type === 'shape') {
-      const w = layer.width * width;
-      const h = layer.height * height;
+      const w = state.width * width;
+      const h = state.height * height;
       boundsW = w;
       boundsH = Math.max(h, 20 * refScale);
 
@@ -568,8 +681,8 @@ export function renderMotionFrame(
         ctx.beginPath();
         ctx.moveTo(-w / 2, 0);
         ctx.lineTo(w / 2, 0);
-        ctx.strokeStyle = layer.fillColor;
-        ctx.lineWidth = Math.max(3 * refScale, layer.strokeWidth * refScale * 2);
+        ctx.strokeStyle = state.fillColor;
+        ctx.lineWidth = Math.max(3 * refScale, state.strokeWidth * refScale * 2);
         ctx.lineCap = 'round';
         ctx.stroke();
       } else if (layer.shape === 'arrow') {
@@ -577,8 +690,8 @@ export function renderMotionFrame(
         ctx.beginPath();
         ctx.moveTo(-w / 2, 0);
         ctx.lineTo(w / 2 - head * 0.4, 0);
-        ctx.strokeStyle = layer.fillColor;
-        ctx.lineWidth = Math.max(4 * refScale, layer.strokeWidth * refScale * 2);
+        ctx.strokeStyle = state.fillColor;
+        ctx.lineWidth = Math.max(4 * refScale, state.strokeWidth * refScale * 2);
         ctx.lineCap = 'round';
         ctx.stroke();
 
@@ -587,7 +700,7 @@ export function renderMotionFrame(
         ctx.lineTo(w / 2 - head, -head * 0.65);
         ctx.lineTo(w / 2 - head, head * 0.65);
         ctx.closePath();
-        ctx.fillStyle = layer.fillColor;
+        ctx.fillStyle = state.fillColor;
         ctx.fill();
       } else {
         if (layer.shape === 'circle') {
@@ -614,20 +727,20 @@ export function renderMotionFrame(
           }
           ctx.closePath();
         } else {
-          drawRoundedRect(ctx, -w / 2, -h / 2, w, h, layer.cornerRadius * refScale);
+          drawRoundedRect(ctx, -w / 2, -h / 2, w, h, state.cornerRadius * refScale);
         }
 
-        ctx.fillStyle = layer.fillColor;
+        ctx.fillStyle = state.fillColor;
         ctx.fill();
-        if (layer.strokeWidth > 0) {
-          ctx.lineWidth = layer.strokeWidth * refScale;
-          ctx.strokeStyle = layer.strokeColor;
+        if (state.strokeWidth > 0) {
+          ctx.lineWidth = state.strokeWidth * refScale;
+          ctx.strokeStyle = state.strokeColor;
           ctx.stroke();
         }
       }
     } else if (layer.type === 'image') {
-      const w = layer.width * width;
-      const h = layer.height * height;
+      const w = state.width * width;
+      const h = state.height * height;
       boundsW = w;
       boundsH = h;
       const img = imageCache.get(layer.imageUrl);
@@ -766,7 +879,10 @@ export async function exportMotionVideo(
     throw new Error('Could not initialize offscreen 2D canvas.');
   }
 
-  const avcCodec = await findSupportedAvcCodec(width, height, bitrate, fps);
+  const avcCodec =
+    project.background.type === 'transparent'
+      ? null
+      : await findSupportedAvcCodec(width, height, bitrate, fps);
 
   if (avcCodec) {
     const target = new ArrayBufferTarget();
@@ -1020,7 +1136,7 @@ export function createStarterTemplate(
     fps: 30,
     background: {
       type: 'gradient',
-      color: '#0f172a',
+      color: '#00B140',
       gradientId: 'midnight-sky',
       imageUrl: null,
     },

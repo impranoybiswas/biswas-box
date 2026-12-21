@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Info, Maximize2, Minimize2, X } from 'lucide-react';
 
 interface ToolPageContainerProps {
   children: React.ReactNode;
@@ -23,39 +24,176 @@ export function ToolPageContainer({
   );
 }
 
+export interface ToolGuideStep {
+  title: string;
+  body: string;
+}
+
 interface ToolPageHeaderProps {
   title: string;
   description?: string;
   actions?: React.ReactNode;
+  guideSteps?: ToolGuideStep[];
 }
 
 /**
- * Clean, iconless, consistent header used across every tool page.
+ * Clean, consistent tool header with title, Info tutorial modal, and Fullscreen toggle.
  */
 export function ToolPageHeader({
   title,
   description,
   actions,
+  guideSteps,
 }: ToolPageHeaderProps) {
+  const [showGuide, setShowGuide] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setIsFullscreen(true);
+        window.dispatchEvent(new CustomEvent('biswas-fullscreen-change', { detail: true }));
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+        window.dispatchEvent(new CustomEvent('biswas-fullscreen-change', { detail: false }));
+      }
+    } catch {
+      const next = !isFullscreen;
+      setIsFullscreen(next);
+      window.dispatchEvent(new CustomEvent('biswas-fullscreen-change', { detail: next }));
+    }
+  };
+
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-zinc-50">
+    <>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-50 truncate">
           {title}
         </h1>
-        {description && (
-          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-            {description}
-          </p>
-        )}
-      </div>
 
-      {actions && (
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {actions}
+
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            title="Quick Guide & Info"
+            aria-label="Quick Guide"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
+          >
+            <Info className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleToggleFullscreen()}
+            title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
+              isFullscreen
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70'
+            }`}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {showGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tool-guide-title"
+          onClick={() => setShowGuide(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Info className="w-4 h-4" />
+                </div>
+                <h2
+                  id="tool-guide-title"
+                  className="text-base font-bold text-slate-900 dark:text-zinc-100 truncate"
+                >
+                  {title} — Quick Guide
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
+                aria-label="Close guide"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+              {description && (
+                <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+                  <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                    Overview
+                  </div>
+                  <p>{description}</p>
+                </div>
+              )}
+
+              {guideSteps && guideSteps.length > 0 ? (
+                guideSteps.map((step) => (
+                  <div
+                    key={step.title}
+                    className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3"
+                  >
+                    <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                      {step.title}
+                    </div>
+                    <p>{step.body}</p>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
+                  <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
+                    Tips &amp; Privacy
+                  </div>
+                  <p>
+                    Runs locally in your browser. Use the <strong>Fullscreen</strong> button in the header for a distraction-free workspace, or press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Esc</kbd> to exit.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
         </div>
       )}
-    </header>
+    </>
   );
 }
 

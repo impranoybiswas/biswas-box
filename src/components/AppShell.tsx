@@ -24,6 +24,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useLocalStorageState<boolean>(SIDEBAR_STORAGE_KEY, false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    const onCustomFullscreen = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      setIsFullscreen(Boolean(detail));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    window.addEventListener('biswas-fullscreen-change', onCustomFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('biswas-fullscreen-change', onCustomFullscreen);
+    };
+  }, []);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return;
@@ -60,13 +77,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const activeNavItem = NAV_ITEMS.find((item) => isActiveRoute(item.href)) ?? NAV_ITEMS[0];
-
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen border-r border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-900/75 backdrop-blur-md transition-all duration-200 z-30 print:hidden ${
+        className={`${
+          isFullscreen ? 'hidden' : 'hidden md:flex'
+        } flex-col shrink-0 sticky top-0 h-screen border-r border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-900/75 backdrop-blur-md transition-all duration-200 z-30 print:hidden ${
           collapsed ? 'w-19' : 'w-64'
         }`}
       >
@@ -328,18 +345,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Right Column: Desktop Top Bar + Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="hidden md:flex sticky top-0 z-20 h-15 px-6 items-center justify-between border-b border-slate-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-900/75 backdrop-blur-md print:hidden">
-          {pathname !== '/' ? (
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-sm font-medium text-slate-800 dark:text-zinc-200 truncate">
-                {activeNavItem.label}
-              </span>
-              <span className="text-xs text-slate-400 dark:text-zinc-500 hidden lg:inline truncate">
-                · {activeNavItem.description}
-              </span>
-            </div>
-          ) : (
-            <div />
-          )}
+          <div />
 
           <div className="flex items-center gap-2 shrink-0">
             <ToolSearchButton />

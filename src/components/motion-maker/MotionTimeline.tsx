@@ -266,11 +266,21 @@ export function MotionTimeline({
                 ((layer.endTime - layer.startTime) / duration) * 100
               );
 
-              // Collect unique keyframe times across all animatable properties
+              // Collect unique keyframe times across transform, style, and color properties
               const kfTimes = new Set<number>();
               (Object.keys(layer.keyframes) as AnimatableProperty[]).forEach((prop) => {
                 layer.keyframes[prop].forEach((kf) => kfTimes.add(kf.time));
               });
+              if (layer.styleKeyframes) {
+                Object.values(layer.styleKeyframes).forEach((list) => {
+                  list?.forEach((kf) => kfTimes.add(kf.time));
+                });
+              }
+              if (layer.colorKeyframes) {
+                Object.values(layer.colorKeyframes).forEach((list) => {
+                  list?.forEach((kf) => kfTimes.add(kf.time));
+                });
+              }
 
               return (
                 <div key={layer.id} className="flex items-center gap-2 sm:gap-3">

@@ -17,11 +17,8 @@ import {
   FileJson,
   Film,
   ImagePlus,
-  Info,
   Layers,
   Lock,
-  Maximize2,
-  Minimize2,
   Move,
   Palette,
   Pencil,
@@ -35,7 +32,6 @@ import {
   Unlock,
   Upload,
   Wand2,
-  X,
 } from 'lucide-react';
 import { ToolButton, ToolPageContainer, ToolPageHeader } from '@/components/ui/ToolUI';
 import { MotionTimeline } from './MotionTimeline';
@@ -53,8 +49,11 @@ import {
   renderMotionFrame,
   SHAPE_IN_PRESETS,
   TEXT_IN_PRESETS,
+  type AnimatableColorProperty,
   type AnimatableProperty,
+  type AnimatableStyleProperty,
   type AspectRatioPreset,
+  type ColorKeyframe,
   type EasingType,
   type ExitPreset,
   type ImageMotionLayer,
@@ -88,23 +87,8 @@ export function MotionMakerClient() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('transform');
   const [mobileTab, setMobileTab] = useState<MobileStudioTab>('layers');
   const [showExportModal, setShowExportModal] = useState(false);
-  const [showGuideModal, setShowGuideModal] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [isFullscreen]);
+  const [lockShapeAspect, setLockShapeAspect] = useState(true);
 
   // Undo / Redo history
   const [history, setHistory] = useState<MotionProject[]>([DEFAULT_PROJECT]);
@@ -363,6 +347,134 @@ export function MotionMakerClient() {
 
   const hasKeyframeAtPlayhead = (layer: MotionLayer, prop: AnimatableProperty): boolean =>
     layer.keyframes[prop].some((k) => Math.abs(k.time - currentTime) < 0.04);
+
+  const setOrUpdateStyleValue = useCallback(
+    (layer: MotionLayer, prop: AnimatableStyleProperty, nextValue: number, commit = false) => {
+      const sk = layer.styleKeyframes ?? {};
+      const kfs = sk[prop] ?? [];
+      if (kfs.length > 0) {
+        const roundedTime = Number(currentTime.toFixed(2));
+        const idx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
+        const nextKfs: Keyframe[] =
+          idx >= 0
+            ? kfs.map((k, i) => (i === idx ? { ...k, value: nextValue, easing: activeEasing } : k))
+            : [...kfs, { id: nextUid('skf'), time: roundedTime, value: nextValue, easing: activeEasing }].sort(
+                (a, b) => a.time - b.time
+              );
+        updateLayer(layer.id, { styleKeyframes: { ...sk, [prop]: nextKfs } }, commit);
+      } else {
+        updateLayer(layer.id, { [prop]: nextValue } as Partial<MotionLayer>, commit);
+      }
+    },
+    [currentTime, activeEasing, nextUid, updateLayer]
+  );
+
+  const toggleStyleKeyframe = useCallback(
+    (layer: MotionLayer, prop: AnimatableStyleProperty, currentVal: number) => {
+      const roundedTime = Number(currentTime.toFixed(2));
+      const sk = layer.styleKeyframes ?? {};
+      const kfs = sk[prop] ?? [];
+      const idx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
+      const nextKfs: Keyframe[] =
+        idx >= 0
+          ? kfs.filter((_, i) => i !== idx)
+          : [...kfs, { id: nextUid('skf'), time: roundedTime, value: currentVal, easing: activeEasing }].sort(
+              (a, b) => a.time - b.time
+            );
+      updateLayer(layer.id, { styleKeyframes: { ...sk, [prop]: nextKfs } }, true);
+    },
+    [currentTime, activeEasing, nextUid, updateLayer]
+  );
+
+  const setOrUpdateColorValue = useCallback(
+    (layer: MotionLayer, prop: AnimatableColorProperty, nextColor: string, commit = false) => {
+      const ck = layer.colorKeyframes ?? {};
+      const kfs = ck[prop] ?? [];
+      if (kfs.length > 0) {
+        const roundedTime = Number(currentTime.toFixed(2));
+        const idx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
+        const nextKfs: ColorKeyframe[] =
+          idx >= 0
+            ? kfs.map((k, i) => (i === idx ? { ...k, value: nextColor, easing: activeEasing } : k))
+            : [...kfs, { id: nextUid('ckf'), time: roundedTime, value: nextColor, easing: activeEasing }].sort(
+                (a, b) => a.time - b.time
+              );
+        updateLayer(layer.id, { colorKeyframes: { ...ck, [prop]: nextKfs } }, commit);
+      } else {
+        updateLayer(layer.id, { [prop]: nextColor } as Partial<MotionLayer>, commit);
+      }
+    },
+    [currentTime, activeEasing, nextUid, updateLayer]
+  );
+
+  const toggleColorKeyframe = useCallback(
+    (layer: MotionLayer, prop: AnimatableColorProperty, currentColor: string) => {
+      const roundedTime = Number(currentTime.toFixed(2));
+      const ck = layer.colorKeyframes ?? {};
+      const kfs = ck[prop] ?? [];
+      const idx = kfs.findIndex((k) => Math.abs(k.time - roundedTime) < 0.04);
+      const nextKfs: ColorKeyframe[] =
+        idx >= 0
+          ? kfs.filter((_, i) => i !== idx)
+          : [...kfs, { id: nextUid('ckf'), time: roundedTime, value: currentColor, easing: activeEasing }].sort(
+              (a, b) => a.time - b.time
+            );
+      updateLayer(layer.id, { colorKeyframes: { ...ck, [prop]: nextKfs } }, true);
+    },
+    [currentTime, activeEasing, nextUid, updateLayer]
+  );
+
+  const renderStyleKfButton = (
+    layer: MotionLayer,
+    prop: AnimatableStyleProperty,
+    currentVal: number
+  ) => {
+    const kfs = layer.styleKeyframes?.[prop] ?? [];
+    const hasKf = kfs.some((k) => Math.abs(k.time - currentTime) < 0.04);
+    return (
+      <button
+        type="button"
+        onClick={() => toggleStyleKeyframe(layer, prop, currentVal)}
+        title={hasKf ? 'Remove keyframe' : 'Add keyframe at playhead'}
+        className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono border transition cursor-pointer ${
+          hasKf
+            ? 'border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300'
+            : kfs.length > 0
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+              : 'border-slate-200 dark:border-zinc-800 text-slate-400 hover:text-amber-500'
+        }`}
+      >
+        <Diamond className="w-2.5 h-2.5 fill-current" />
+        {kfs.length > 0 && <span>{kfs.length}</span>}
+      </button>
+    );
+  };
+
+  const renderColorKfButton = (
+    layer: MotionLayer,
+    prop: AnimatableColorProperty,
+    currentColor: string
+  ) => {
+    const kfs = layer.colorKeyframes?.[prop] ?? [];
+    const hasKf = kfs.some((k) => Math.abs(k.time - currentTime) < 0.04);
+    return (
+      <button
+        type="button"
+        onClick={() => toggleColorKeyframe(layer, prop, currentColor)}
+        title={hasKf ? 'Remove color keyframe' : 'Add color keyframe at playhead'}
+        className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono border transition cursor-pointer ${
+          hasKf
+            ? 'border-amber-400 bg-amber-400/20 text-amber-600 dark:text-amber-300'
+            : kfs.length > 0
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+              : 'border-slate-200 dark:border-zinc-800 text-slate-400 hover:text-amber-500'
+        }`}
+      >
+        <Diamond className="w-2.5 h-2.5 fill-current" />
+        {kfs.length > 0 && <span>{kfs.length}</span>}
+      </button>
+    );
+  };
 
   const handleAddTextLayer = () => {
     const id = nextUid('text');
@@ -942,7 +1054,11 @@ export function MotionMakerClient() {
             onClick={() =>
               updateLayer(
                 selectedLayer.id,
-                { keyframes: createEmptyKeyframes() },
+                {
+                  keyframes: createEmptyKeyframes(),
+                  styleKeyframes: {},
+                  colorKeyframes: {},
+                },
                 true
               )
             }
@@ -1037,16 +1153,19 @@ export function MotionMakerClient() {
 
           <div className="grid grid-cols-2 gap-2 items-center">
             <label className="space-y-1">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Size ({selectedLayer.fontSize}px)
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Size ({Math.round(evaluatedSelected.fontSize)}px)
+                </span>
+                {renderStyleKfButton(selectedLayer, 'fontSize', evaluatedSelected.fontSize)}
+              </div>
               <input
                 type="range"
                 min={18}
                 max={220}
-                value={selectedLayer.fontSize}
+                value={Math.round(evaluatedSelected.fontSize)}
                 onChange={(e) =>
-                  updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })
+                  setOrUpdateStyleValue(selectedLayer, 'fontSize', Number(e.target.value))
                 }
                 onMouseUp={() => pushHistory(project)}
                 className="w-full accent-emerald-600 cursor-pointer"
@@ -1054,12 +1173,15 @@ export function MotionMakerClient() {
             </label>
 
             <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
-              <span>Color</span>
+              <div className="flex items-center gap-1.5">
+                <span>Color</span>
+                {renderColorKfButton(selectedLayer, 'color', evaluatedSelected.color)}
+              </div>
               <input
                 type="color"
-                value={selectedLayer.color}
+                value={evaluatedSelected.color}
                 onChange={(e) =>
-                  updateLayer(selectedLayer.id, { color: e.target.value }, true)
+                  setOrUpdateColorValue(selectedLayer, 'color', e.target.value, true)
                 }
                 className="h-5 w-7 rounded cursor-pointer"
               />
@@ -1068,19 +1190,29 @@ export function MotionMakerClient() {
 
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Spacing ({selectedLayer.letterSpacing}px)
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Spacing ({Math.round(evaluatedSelected.letterSpacing)}px)
+                </span>
+                {renderStyleKfButton(
+                  selectedLayer,
+                  'letterSpacing',
+                  evaluatedSelected.letterSpacing
+                )}
+              </div>
               <input
                 type="range"
                 min={-4}
                 max={24}
-                value={selectedLayer.letterSpacing}
+                value={Math.round(evaluatedSelected.letterSpacing)}
                 onChange={(e) =>
-                  updateLayer(selectedLayer.id, {
-                    letterSpacing: Number(e.target.value),
-                  })
+                  setOrUpdateStyleValue(
+                    selectedLayer,
+                    'letterSpacing',
+                    Number(e.target.value)
+                  )
                 }
+                onMouseUp={() => pushHistory(project)}
                 className="w-full accent-emerald-600 cursor-pointer"
               />
             </label>
@@ -1123,25 +1255,34 @@ export function MotionMakerClient() {
 
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-slate-500">Stroke:</span>
+              {renderStyleKfButton(
+                selectedLayer,
+                'strokeWidth',
+                evaluatedSelected.strokeWidth
+              )}
               <input
                 type="range"
                 min={0}
                 max={12}
-                value={selectedLayer.strokeWidth}
+                value={Math.round(evaluatedSelected.strokeWidth)}
                 onChange={(e) =>
-                  updateLayer(selectedLayer.id, {
-                    strokeWidth: Number(e.target.value),
-                  })
+                  setOrUpdateStyleValue(
+                    selectedLayer,
+                    'strokeWidth',
+                    Number(e.target.value)
+                  )
                 }
+                onMouseUp={() => pushHistory(project)}
                 className="w-16 accent-emerald-600 cursor-pointer"
               />
               <input
                 type="color"
-                value={selectedLayer.strokeColor}
+                value={evaluatedSelected.strokeColor}
                 onChange={(e) =>
-                  updateLayer(
-                    selectedLayer.id,
-                    { strokeColor: e.target.value },
+                  setOrUpdateColorValue(
+                    selectedLayer,
+                    'strokeColor',
+                    e.target.value,
                     true
                   )
                 }
@@ -1175,65 +1316,131 @@ export function MotionMakerClient() {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Width ({Math.round(selectedLayer.width * 100)}%)
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                Dimensions
               </span>
-              <input
-                type="range"
-                min={0.05}
-                max={0.95}
-                step={0.01}
-                value={selectedLayer.width}
-                onChange={(e) =>
-                  updateLayer(selectedLayer.id, { width: Number(e.target.value) })
-                }
-                onMouseUp={() => pushHistory(project)}
-                className="w-full accent-emerald-600 cursor-pointer"
-              />
-            </label>
+              <button
+                type="button"
+                onClick={() => setLockShapeAspect((p) => !p)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                  lockShapeAspect
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400'
+                }`}
+              >
+                {lockShapeAspect ? (
+                  <>
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>Locked W×H</span>
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="w-2.5 h-2.5" />
+                    <span>Free W×H</span>
+                  </>
+                )}
+              </button>
+            </div>
 
-            <label className="space-y-1">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Height ({Math.round(selectedLayer.height * 100)}%)
-              </span>
-              <input
-                type="range"
-                min={0.02}
-                max={0.95}
-                step={0.01}
-                value={selectedLayer.height}
-                onChange={(e) =>
-                  updateLayer(selectedLayer.id, { height: Number(e.target.value) })
-                }
-                onMouseUp={() => pushHistory(project)}
-                className="w-full accent-emerald-600 cursor-pointer"
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Width ({Math.round(evaluatedSelected.width * 100)}%)
+                  </span>
+                  {renderStyleKfButton(selectedLayer, 'width', evaluatedSelected.width)}
+                </div>
+                <input
+                  type="range"
+                  min={0.05}
+                  max={0.95}
+                  step={0.01}
+                  value={evaluatedSelected.width}
+                  onChange={(e) => {
+                    const nextW = Number(e.target.value);
+                    if (lockShapeAspect && evaluatedSelected.width > 0) {
+                      const ratio = nextW / evaluatedSelected.width;
+                      const nextH = Number(
+                        Math.max(0.02, Math.min(0.95, evaluatedSelected.height * ratio)).toFixed(3)
+                      );
+                      setOrUpdateStyleValue(selectedLayer, 'width', nextW);
+                      setOrUpdateStyleValue(selectedLayer, 'height', nextH);
+                    } else {
+                      setOrUpdateStyleValue(selectedLayer, 'width', nextW);
+                    }
+                  }}
+                  onMouseUp={() => pushHistory(project)}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Height ({Math.round(evaluatedSelected.height * 100)}%)
+                  </span>
+                  {renderStyleKfButton(selectedLayer, 'height', evaluatedSelected.height)}
+                </div>
+                <input
+                  type="range"
+                  min={0.02}
+                  max={0.95}
+                  step={0.01}
+                  value={evaluatedSelected.height}
+                  onChange={(e) => {
+                    const nextH = Number(e.target.value);
+                    if (lockShapeAspect && evaluatedSelected.height > 0) {
+                      const ratio = nextH / evaluatedSelected.height;
+                      const nextW = Number(
+                        Math.max(0.05, Math.min(0.95, evaluatedSelected.width * ratio)).toFixed(3)
+                      );
+                      setOrUpdateStyleValue(selectedLayer, 'width', nextW);
+                      setOrUpdateStyleValue(selectedLayer, 'height', nextH);
+                    } else {
+                      setOrUpdateStyleValue(selectedLayer, 'height', nextH);
+                    }
+                  }}
+                  onMouseUp={() => pushHistory(project)}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+              </label>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
-              <span>Fill</span>
+              <div className="flex items-center gap-1.5">
+                <span>Fill</span>
+                {renderColorKfButton(selectedLayer, 'fillColor', evaluatedSelected.fillColor)}
+              </div>
               <input
                 type="color"
-                value={selectedLayer.fillColor}
+                value={evaluatedSelected.fillColor}
                 onChange={(e) =>
-                  updateLayer(selectedLayer.id, { fillColor: e.target.value }, true)
+                  setOrUpdateColorValue(selectedLayer, 'fillColor', e.target.value, true)
                 }
                 className="h-5 w-7 rounded cursor-pointer"
               />
             </div>
             <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-zinc-800 px-2.5 py-1.5">
-              <span>Stroke</span>
+              <div className="flex items-center gap-1.5">
+                <span>Stroke</span>
+                {renderColorKfButton(
+                  selectedLayer,
+                  'strokeColor',
+                  evaluatedSelected.strokeColor
+                )}
+              </div>
               <input
                 type="color"
-                value={selectedLayer.strokeColor}
+                value={evaluatedSelected.strokeColor}
                 onChange={(e) =>
-                  updateLayer(
-                    selectedLayer.id,
-                    { strokeColor: e.target.value },
+                  setOrUpdateColorValue(
+                    selectedLayer,
+                    'strokeColor',
+                    e.target.value,
                     true
                   )
                 }
@@ -1244,38 +1451,58 @@ export function MotionMakerClient() {
 
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Stroke ({selectedLayer.strokeWidth}px)
-              </span>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Stroke ({Math.round(evaluatedSelected.strokeWidth)}px)
+                </span>
+                {renderStyleKfButton(
+                  selectedLayer,
+                  'strokeWidth',
+                  evaluatedSelected.strokeWidth
+                )}
+              </div>
               <input
                 type="range"
                 min={0}
                 max={20}
-                value={selectedLayer.strokeWidth}
+                value={Math.round(evaluatedSelected.strokeWidth)}
                 onChange={(e) =>
-                  updateLayer(selectedLayer.id, {
-                    strokeWidth: Number(e.target.value),
-                  })
+                  setOrUpdateStyleValue(
+                    selectedLayer,
+                    'strokeWidth',
+                    Number(e.target.value)
+                  )
                 }
+                onMouseUp={() => pushHistory(project)}
                 className="w-full accent-emerald-600 cursor-pointer"
               />
             </label>
 
             {selectedLayer.shape === 'rect' && (
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  Radius ({selectedLayer.cornerRadius}px)
-                </span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Radius ({Math.round(evaluatedSelected.cornerRadius)}px)
+                  </span>
+                  {renderStyleKfButton(
+                    selectedLayer,
+                    'cornerRadius',
+                    evaluatedSelected.cornerRadius
+                  )}
+                </div>
                 <input
                   type="range"
                   min={0}
                   max={100}
-                  value={selectedLayer.cornerRadius}
+                  value={Math.round(evaluatedSelected.cornerRadius)}
                   onChange={(e) =>
-                    updateLayer(selectedLayer.id, {
-                      cornerRadius: Number(e.target.value),
-                    })
+                    setOrUpdateStyleValue(
+                      selectedLayer,
+                      'cornerRadius',
+                      Number(e.target.value)
+                    )
                   }
+                  onMouseUp={() => pushHistory(project)}
                   className="w-full accent-emerald-600 cursor-pointer"
                 />
               </label>
@@ -1288,36 +1515,90 @@ export function MotionMakerClient() {
     // Image Layer Style
     return (
       <div className="space-y-3 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+            Dimensions
+          </span>
+          <button
+            type="button"
+            onClick={() => setLockShapeAspect((p) => !p)}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+              lockShapeAspect
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400'
+            }`}
+          >
+            {lockShapeAspect ? (
+              <>
+                <Lock className="w-2.5 h-2.5" />
+                <span>Locked W×H</span>
+              </>
+            ) : (
+              <>
+                <Unlock className="w-2.5 h-2.5" />
+                <span>Free W×H</span>
+              </>
+            )}
+          </button>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1">
-            <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-              Width ({Math.round(selectedLayer.width * 100)}%)
-            </span>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Width ({Math.round(evaluatedSelected.width * 100)}%)
+              </span>
+              {renderStyleKfButton(selectedLayer, 'width', evaluatedSelected.width)}
+            </div>
             <input
               type="range"
               min={0.05}
               max={1.0}
               step={0.01}
-              value={selectedLayer.width}
-              onChange={(e) =>
-                updateLayer(selectedLayer.id, { width: Number(e.target.value) })
-              }
+              value={evaluatedSelected.width}
+              onChange={(e) => {
+                const nextW = Number(e.target.value);
+                if (lockShapeAspect && evaluatedSelected.width > 0) {
+                  const ratio = nextW / evaluatedSelected.width;
+                  const nextH = Number(
+                    Math.max(0.05, Math.min(1.0, evaluatedSelected.height * ratio)).toFixed(3)
+                  );
+                  setOrUpdateStyleValue(selectedLayer, 'width', nextW);
+                  setOrUpdateStyleValue(selectedLayer, 'height', nextH);
+                } else {
+                  setOrUpdateStyleValue(selectedLayer, 'width', nextW);
+                }
+              }}
+              onMouseUp={() => pushHistory(project)}
               className="w-full accent-emerald-600 cursor-pointer"
             />
           </label>
           <label className="space-y-1">
-            <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-              Height ({Math.round(selectedLayer.height * 100)}%)
-            </span>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Height ({Math.round(evaluatedSelected.height * 100)}%)
+              </span>
+              {renderStyleKfButton(selectedLayer, 'height', evaluatedSelected.height)}
+            </div>
             <input
               type="range"
               min={0.05}
               max={1.0}
               step={0.01}
-              value={selectedLayer.height}
-              onChange={(e) =>
-                updateLayer(selectedLayer.id, { height: Number(e.target.value) })
-              }
+              value={evaluatedSelected.height}
+              onChange={(e) => {
+                const nextH = Number(e.target.value);
+                if (lockShapeAspect && evaluatedSelected.height > 0) {
+                  const ratio = nextH / evaluatedSelected.height;
+                  const nextW = Number(
+                    Math.max(0.05, Math.min(1.0, evaluatedSelected.width * ratio)).toFixed(3)
+                  );
+                  setOrUpdateStyleValue(selectedLayer, 'width', nextW);
+                  setOrUpdateStyleValue(selectedLayer, 'height', nextH);
+                } else {
+                  setOrUpdateStyleValue(selectedLayer, 'height', nextH);
+                }
+              }}
+              onMouseUp={() => pushHistory(project)}
               className="w-full accent-emerald-600 cursor-pointer"
             />
           </label>
@@ -1483,31 +1764,27 @@ export function MotionMakerClient() {
           Canvas Background
         </div>
 
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60">
-          {(['solid', 'gradient', 'image'] as const).map((bgType) => (
-            <button
-              key={bgType}
-              type="button"
-              onClick={() => {
-                if (bgType === 'image' && !project.background.imageUrl) {
-                  bgImageInputRef.current?.click();
-                } else {
-                  setProject((prev) => ({
-                    ...prev,
-                    background: { ...prev.background, type: bgType },
-                  }));
-                }
-              }}
-              className={`rounded-lg py-1.5 capitalize font-medium cursor-pointer ${
-                project.background.type === bgType
-                  ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                  : 'text-slate-500 dark:text-zinc-400'
-              }`}
-            >
-              {bgType}
-            </button>
-          ))}
-        </div>
+        <select
+          aria-label="Canvas background type"
+          value={project.background.type}
+          onChange={(e) => {
+            const bgType = e.target.value as 'solid' | 'gradient' | 'image' | 'transparent';
+            if (bgType === 'image' && !project.background.imageUrl) {
+              bgImageInputRef.current?.click();
+            } else {
+              setProject((prev) => ({
+                ...prev,
+                background: { ...prev.background, type: bgType },
+              }));
+            }
+          }}
+          className="w-full h-9 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 px-3 text-xs font-semibold text-slate-800 dark:text-zinc-100 focus:border-emerald-500 focus:outline-none cursor-pointer"
+        >
+          <option value="solid">Solid Color</option>
+          <option value="gradient">Gradient</option>
+          <option value="image">Image</option>
+          <option value="transparent">Transparent (Alpha)</option>
+        </select>
 
         <input
           ref={bgImageInputRef}
@@ -1575,52 +1852,37 @@ export function MotionMakerClient() {
               : 'Upload Background Image'}
           </button>
         )}
+
+        {project.background.type === 'transparent' && (
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-2.5 py-2">
+            Alpha transparency enabled — exports as transparent WebM (VP9).
+          </p>
+        )}
       </div>
     </div>
   );
 
   return (
-    <div
-      className={
-        isFullscreen
-          ? 'fixed inset-0 z-50 h-dvh w-screen overflow-y-auto bg-slate-50 dark:bg-zinc-950 p-3 sm:p-5'
-          : ''
-      }
-    >
-    <ToolPageContainer className={isFullscreen ? 'max-w-7xl py-0 sm:py-0 space-y-4' : 'max-w-7xl space-y-4'}>
+    <ToolPageContainer className="max-w-7xl space-y-4">
       <ToolPageHeader
         title="Motion Maker"
         description="100% browser-based keyframe motion graphics studio — animate Bangla & English text, shapes, and logos & export MP4/WebM."
+        guideSteps={[
+          {
+            title: '1. Add & Edit Text / Shapes / Logos',
+            body: 'Click + Text, + Shape, or + Image. Select any text layer (or double-click it on the canvas) to edit Bangla or English text in the Text Content box.',
+          },
+          {
+            title: '2. Animate with Presets or Keyframes (◆)',
+            body: 'Use Animate for one-click In/Exit animations, or click ◆ next to X/Y/Scale/Rotation/Opacity at different timeline timestamps for custom motion.',
+          },
+          {
+            title: '3. Timeline, Shortcuts & Export',
+            body: 'Drag timeline bars to adjust timing. Press Space to Play/Pause, Ctrl+Z to Undo, and click Export Video to render MP4 or Transparent WebM locally.',
+          },
+        ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowGuideModal(true)}
-              title="Quick Tutorial & Shortcuts"
-              aria-label="Quick Tutorial"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsFullscreen((prev) => !prev)}
-              title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
-              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
-                isFullscreen
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70'
-              }`}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="w-4 h-4" />
-              ) : (
-                <Maximize2 className="w-4 h-4" />
-              )}
-            </button>
-
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
@@ -1745,7 +2007,19 @@ export function MotionMakerClient() {
             <span>Double-click text to edit · Drag to move</span>
           </div>
 
-          <div className="w-full min-h-64 sm:min-h-96 rounded-xl bg-slate-100/80 dark:bg-zinc-950/80 border border-slate-200/70 dark:border-zinc-800 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
+          <div
+            className="w-full min-h-64 sm:min-h-96 rounded-xl bg-slate-100/80 dark:bg-zinc-950/80 border border-slate-200/70 dark:border-zinc-800 p-3 sm:p-4 flex items-center justify-center overflow-hidden"
+            style={
+              project.background.type === 'transparent'
+                ? {
+                    backgroundImage:
+                      'linear-gradient(45deg, rgba(148,163,184,0.18) 25%, transparent 25%), linear-gradient(-45deg, rgba(148,163,184,0.18) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.18) 75%), linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.18) 75%)',
+                    backgroundSize: '18px 18px',
+                    backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0px',
+                  }
+                : undefined
+            }
+          >
             <canvas
               ref={canvasRef}
               onPointerDown={handleStagePointerDown}
@@ -1919,84 +2193,6 @@ export function MotionMakerClient() {
         imageCache={imageCache}
         onClose={() => setShowExportModal(false)}
       />
-
-      {/* Quick Tutorial Modal */}
-      {showGuideModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="motion-guide-title"
-          onClick={() => setShowGuideModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Info className="w-4 h-4" />
-                </div>
-                <h2
-                  id="motion-guide-title"
-                  className="text-base font-bold text-slate-900 dark:text-zinc-100"
-                >
-                  Motion Maker — Quick Guide
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowGuideModal(false)}
-                aria-label="Close guide"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-              <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
-                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
-                  1. Add &amp; Edit Text / Shapes / Logos
-                </div>
-                <p>
-                  Click <strong>+ Text</strong>, <strong>+ Shape</strong>, or <strong>+ Image</strong>. Select any text layer (or double-click it on the canvas) to edit Bangla or English text immediately in the <strong>Text Content</strong> box.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
-                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
-                  2. Animate with Presets or Keyframes (◆)
-                </div>
-                <p>
-                  Use <strong>Animate</strong> for one-click In/Exit animations (<em>Fade In, Typewriter, Slide Up, Pop</em>), or click the <strong>◆</strong> diamond next to X/Y/Scale/Rotation/Opacity at different timeline timestamps for custom motion.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/50 p-3">
-                <div className="font-semibold text-slate-900 dark:text-zinc-100 mb-0.5">
-                  3. Timeline, Shortcuts &amp; Export
-                </div>
-                <p>
-                  Drag timeline bars to adjust start/end timing. Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Space</kbd> to Play/Pause, <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 font-mono text-[10px]">Ctrl+Z</kbd> to Undo, and click <strong>Export Video</strong> to render MP4/WebM 100% locally.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowGuideModal(false)}
-                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </ToolPageContainer>
-    </div>
   );
 }

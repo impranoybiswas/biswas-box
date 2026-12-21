@@ -120,9 +120,11 @@ export function MotionExportModal({
         <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 px-3.5 py-2.5 text-xs flex items-center justify-between">
           <span className="text-slate-500 dark:text-zinc-400">Output Format</span>
           <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-            {webCodecsAvailable
-              ? 'MP4 (H.264 · WebCodecs)'
-              : 'WebM (MediaRecorder Fallback)'}
+            {project.background.type === 'transparent'
+              ? 'WebM (VP9 · Transparent Alpha)'
+              : webCodecsAvailable
+                ? 'MP4 (H.264 · WebCodecs)'
+                : 'WebM (MediaRecorder Fallback)'}
           </span>
         </div>
 

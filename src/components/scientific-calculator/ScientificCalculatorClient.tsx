@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import {
   Atom,
   Calculator,
@@ -14,8 +14,6 @@ import {
   Grid3X3,
   History,
   Layers,
-  Maximize2,
-  Minimize2,
   MoveUpRight,
   Sigma,
   SlidersHorizontal,
@@ -203,22 +201,7 @@ export function ScientificCalculatorClient() {
 
   const [setupOpen, setSetupOpen] = useState(false);
   const [optnOpen, setOptnOpen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileInspectorTab, setMobileInspectorTab] = useState<'history' | 'memory' | 'constants'>('history');
-
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [isFullscreen]);
 
   // Expression & Result state
   const [expression, setExpression] = useState('sin(30) + √(2)/2');
@@ -638,14 +621,7 @@ export function ScientificCalculatorClient() {
   };
 
   return (
-    <div
-      className={
-        isFullscreen
-          ? 'fixed inset-0 z-50 h-dvh w-screen overflow-y-auto bg-slate-50 dark:bg-zinc-950 p-3 sm:p-5'
-          : ''
-      }
-    >
-      <ToolPageContainer className={isFullscreen ? 'max-w-7xl py-0 sm:py-0' : ''}>
+    <ToolPageContainer>
         <Suspense fallback={null}>
           <TabQuerySync
             paramKey="mode"
@@ -674,23 +650,6 @@ export function ScientificCalculatorClient() {
                 title="Click to cycle display notation"
               >
                 {displayMode}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsFullscreen((prev) => !prev)}
-                title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
-                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                className={`h-9 w-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer ${
-                  isFullscreen
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400'
-                }`}
-              >
-                {isFullscreen ? (
-                  <Minimize2 className="w-4 h-4" />
-                ) : (
-                  <Maximize2 className="w-4 h-4" />
-                )}
               </button>
             </div>
           }
@@ -1296,6 +1255,5 @@ export function ScientificCalculatorClient() {
       {mode === 'stats' && <StatsModePanel />}
       {mode === 'table' && <TableModePanel angleUnit={angleUnit} />}
     </ToolPageContainer>
-    </div>
   );
 }
