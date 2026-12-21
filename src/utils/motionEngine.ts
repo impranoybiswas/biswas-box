@@ -605,6 +605,7 @@ export function renderMotionFrame(
   }
 
   const refScale = Math.min(width, height) / 1080;
+  const baseDim = Math.min(width, height);
 
   // 2. Layers
   for (const layer of project.layers) {
@@ -672,8 +673,8 @@ export function renderMotionFrame(
         ctx.fillText(line, 0, ly);
       });
     } else if (layer.type === 'shape') {
-      const w = state.width * width;
-      const h = state.height * height;
+      const w = state.width * baseDim;
+      const h = state.height * baseDim;
       boundsW = w;
       boundsH = Math.max(h, 20 * refScale);
 
@@ -739,8 +740,8 @@ export function renderMotionFrame(
         }
       }
     } else if (layer.type === 'image') {
-      const w = state.width * width;
-      const h = state.height * height;
+      const w = state.width * baseDim;
+      const h = state.height * baseDim;
       boundsW = w;
       boundsH = h;
       const img = imageCache.get(layer.imageUrl);
@@ -793,14 +794,23 @@ export function hitTestLayer(
   normX: number,
   normY: number
 ): MotionLayer | null {
+  const ratio = ASPECT_RATIOS[project.aspectRatio];
+  const cw = ratio.w1080;
+  const ch = ratio.h1080;
+  const baseDim = Math.min(cw, ch);
+
   for (let i = project.layers.length - 1; i >= 0; i -= 1) {
     const layer = project.layers[i];
     const st = evaluateLayerAtTime(layer, time);
     if (!st.active) continue;
     const halfW =
-      layer.type === 'text' ? 0.25 * st.scale : (layer.width * st.scale) / 2 + 0.04;
+      layer.type === 'text'
+        ? 0.25 * st.scale
+        : ((st.width * st.scale * baseDim) / cw) / 2 + 0.03;
     const halfH =
-      layer.type === 'text' ? 0.1 * st.scale : (layer.height * st.scale) / 2 + 0.04;
+      layer.type === 'text'
+        ? 0.1 * st.scale
+        : ((st.height * st.scale * baseDim) / ch) / 2 + 0.03;
 
     if (Math.abs(normX - st.x) <= halfW && Math.abs(normY - st.y) <= halfH) {
       return layer;

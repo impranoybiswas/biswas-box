@@ -576,6 +576,8 @@ export function MotionMakerClient() {
     try {
       const { url, img } = await loadImageCached(file);
       const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+      const imgW = aspect > 1.8 ? Number((0.65 / aspect).toFixed(3)) : 0.35;
+      const imgH = Number((imgW * aspect).toFixed(3));
       const id = nextUid('img');
       const layer: ImageMotionLayer = {
         id,
@@ -595,8 +597,8 @@ export function MotionMakerClient() {
         outPreset: 'fade-out',
         outDuration: 0.5,
         imageUrl: url,
-        width: 0.35,
-        height: Math.max(0.08, Math.min(0.65, 0.35 * aspect)),
+        width: imgW,
+        height: imgH,
         inPreset: 'fade',
       };
       const nextProj = { ...project, layers: [...project.layers, layer] };
