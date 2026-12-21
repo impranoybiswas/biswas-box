@@ -44,6 +44,7 @@ import {
   Palette,
   Film,
   Clapperboard,
+  Atom,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -264,6 +265,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/scientific-calculator',
     description: 'Casio fx-991EX ClassWiz scientific, complex, matrix & equation solver',
     icon: Calculator,
+    category: 'Academic & Labs',
+  },
+  {
+    id: 'periodic-table',
+    label: 'Periodic Table',
+    shortLabel: 'Periodic',
+    href: '/tools/periodic-table',
+    description: '118 elements, Bohr atom model, Bangla/English names, NFPA hazard & molar mass',
+    icon: Atom,
     category: 'Academic & Labs',
   },
 
