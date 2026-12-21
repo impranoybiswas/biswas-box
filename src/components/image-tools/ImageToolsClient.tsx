@@ -830,7 +830,7 @@ export function ImageToolsClient() {
   return (
     <ToolPageContainer>
       <ToolPageHeader
-        title="All-in-One Image Tools Studio"
+        title="Image Tools Studio"
         description="100% client-side HTML5 Canvas editor — single precision edits, batch processing, Image to SVG & Collage Maker"
       />
 

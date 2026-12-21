@@ -158,7 +158,7 @@ export default function PercentageVatCalculatorPage() {
         />
       </Suspense>
       <ToolPageHeader
-        title="Percentage, VAT, Loan & Savings Calculator"
+        title="Finance Toolkit"
         description="Sequential discount, BD VAT extract, percentage math, Bank EMI, DPS & Sanchaypatra calculator."
       />
 

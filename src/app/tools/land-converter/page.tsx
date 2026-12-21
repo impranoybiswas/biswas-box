@@ -5,6 +5,7 @@ import {
   Box,
   Calculator,
   Check,
+  ChevronDown,
   Copy,
   Eraser,
   Gauge,
@@ -229,48 +230,37 @@ export default function UnitConverterPage() {
         />
       </Suspense>
       <ToolPageHeader
-        title="All-in-One Unit Converter"
+        title="Unit Converter"
         description="Instant live conversion for BD Land Area (শতাংশ/কাঠা/বিঘা), Length (গজ/হাত), Weight & Gold (মণ/ভরি), Volume (CFT), Temperature, Speed & Data."
         actions={
-          <ToolButton variant="danger" onClick={handleClearCurrent}>
-            <Eraser className="w-3.5 h-3.5" />
-            <span>Clear Tab</span>
-          </ToolButton>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-none min-w-48 sm:min-w-56">
+              <select
+                aria-label="Unit Converter Category"
+                value={activeCategory}
+                onChange={(e) => setActiveCategory(e.target.value as UnitCategoryId)}
+                className="appearance-none w-full h-10 rounded-xl border border-emerald-500/40 bg-emerald-500/10 pl-3.5 pr-9 text-xs font-semibold text-emerald-700 dark:text-emerald-300 focus:border-emerald-500 focus:outline-none cursor-pointer"
+              >
+                {CATEGORY_TABS.map((tab) => (
+                  <option
+                    key={tab.id}
+                    value={tab.id}
+                    className="bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100"
+                  >
+                    {tab.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+
+            <ToolButton variant="danger" onClick={handleClearCurrent}>
+              <Eraser className="w-3.5 h-3.5" />
+              <span>Clear Tab</span>
+            </ToolButton>
+          </div>
         }
       />
-
-      {/* Category Switcher Tabs Below Header */}
-      <nav
-        aria-label="Unit Converter Categories"
-        className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs"
-      >
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
-          {CATEGORY_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeCategory === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveCategory(tab.id)}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                  active
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100/80 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate hidden sm:inline lg:hidden xl:inline">
-                  {tab.label}
-                </span>
-                <span className="truncate sm:hidden lg:inline xl:hidden">
-                  {tab.shortLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
 
       {/* ===================================================================== */}
       {/* TAB 1: LAND AREA (BANGLADESHI SURVEY UNITS)                           */}

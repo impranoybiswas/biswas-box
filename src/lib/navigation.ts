@@ -203,8 +203,8 @@ export const NAV_ITEMS: NavItem[] = [
   // 4. Finance & Calculators
   {
     id: 'percentage-vat-calculator',
-    label: 'Finance, VAT & EMI',
-    shortLabel: 'VAT & EMI',
+    label: 'Finance Toolkit',
+    shortLabel: 'Finance',
     href: '/tools/percentage-vat-calculator',
     description: 'Discount, VAT, % math, Bank Loan EMI, DPS & Sanchaypatra',
     icon: Percent,
@@ -241,8 +241,8 @@ export const NAV_ITEMS: NavItem[] = [
   // 5. Academic & Labs
   {
     id: 'cgpa-calculator',
-    label: 'GPA & CGPA Calculator',
-    shortLabel: 'CGPA',
+    label: 'GPA & CGPA Calc',
+    shortLabel: 'GPA/CGPA',
     href: '/tools/cgpa-calculator',
     description: 'SSC/HSC GPA, NU Honours, BD university CGPA & planner',
     icon: GraduationCap,
@@ -444,7 +444,7 @@ export const TOOL_SUB_ITEMS: ToolSearchItem[] = [
   },
   {
     id: 'tab-finance-percentage',
-    label: 'All-in-One Percentage Math',
+    label: 'Percentage Math',
     description: 'Quick % of X, % change, and reverse percentage calculators',
     href: '/tools/percentage-vat-calculator?tab=percentage',
     icon: Calculator,

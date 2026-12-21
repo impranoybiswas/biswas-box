@@ -88,42 +88,48 @@ export function ToolPageHeader({
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-50 truncate">
-          {title}
-        </h1>
+      <header className="space-y-3">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <h1 className="min-w-0 flex-1 text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-50 truncate">
+            {title}
+          </h1>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {actions}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowGuide(true)}
+              title="Quick Guide & Info"
+              aria-label="Quick Guide"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
+            >
+              <Info className="w-4 h-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowGuide(true)}
-            title="Quick Guide & Info"
-            aria-label="Quick Guide"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70 hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer"
-          >
-            <Info className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleToggleFullscreen()}
-            title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
-            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
-              isFullscreen
-                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70'
-            }`}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
-            ) : (
-              <Maximize2 className="w-4 h-4" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => void handleToggleFullscreen()}
+              title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
+                isFullscreen
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:border-emerald-400/70'
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
+            </button>
+          </div>
         </div>
+
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        )}
       </header>
 
       <ToolModal

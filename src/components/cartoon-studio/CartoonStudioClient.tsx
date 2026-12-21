@@ -618,7 +618,7 @@ export function CartoonStudioClient() {
   // =========================================================================
   if (view === 'gallery') {
     return (
-      <ToolPageContainer className="max-w-7xl space-y-5">
+      <ToolPageContainer className="space-y-5">
         <ToolPageHeader
           title="2D Cartoon Studio"
           description="100% browser-based 2D animated story studio — pick a Bangla or English template, customize scenes & characters, and export MP4/WebM."
@@ -801,7 +801,7 @@ export function CartoonStudioClient() {
   const dims = getStoryDimensions(story.format, '720p');
 
   return (
-    <ToolPageContainer className="max-w-7xl space-y-4">
+    <ToolPageContainer className="space-y-4">
       <ToolPageHeader
         title={story.title}
         description="Edit scenes, drag characters, customize expressions/lip-sync dialogue, and export MP4/WebM locally."

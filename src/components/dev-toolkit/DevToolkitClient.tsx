@@ -72,7 +72,7 @@ export function DevToolkitClient() {
   return (
     <ToolPageContainer>
       <ToolPageHeader
-        title="All-in-One Dev Toolkit"
+        title="Developer Toolkit"
         description="100% browser-based JSON formatter, Base64/URL tools, JWT decoder, Regex tester, Case Converter & Color Studio"
       />
 

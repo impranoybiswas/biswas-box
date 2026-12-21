@@ -634,11 +634,31 @@ export function ScientificCalculatorClient() {
           title="Scientific Calculator"
           description="Casio fx-991EX ClassWiz inspired scientific, calculus, complex, matrix, vector, equation & stats suite."
           actions={
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:flex-none min-w-48 sm:min-w-52">
+                <select
+                  aria-label="Calculator Mode"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as CalculatorMode)}
+                  className="appearance-none w-full h-10 rounded-xl border border-emerald-500/40 bg-emerald-500/10 pl-3.5 pr-9 text-xs font-semibold text-emerald-700 dark:text-emerald-300 focus:border-emerald-500 focus:outline-none cursor-pointer"
+                >
+                  {CALC_MODES.map((item) => (
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      className="bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100"
+                    >
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
               <button
                 type="button"
                 onClick={cycleAngleUnit}
-                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 transition cursor-pointer"
+                className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 hover:border-emerald-400 transition cursor-pointer"
                 title="Click to cycle angle unit"
               >
                 {angleUnit}
@@ -646,7 +666,7 @@ export function ScientificCalculatorClient() {
               <button
                 type="button"
                 onClick={cycleDisplayMode}
-                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400 transition cursor-pointer"
+                className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:border-emerald-400 transition cursor-pointer"
                 title="Click to cycle display notation"
               >
                 {displayMode}
@@ -654,33 +674,6 @@ export function ScientificCalculatorClient() {
             </div>
           }
         />
-
-        {/* 8-Mode ClassWiz Menu Switcher */}
-        <nav
-          aria-label="Calculator Modes"
-          className="flex overflow-x-auto sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs"
-        >
-          {CALC_MODES.map((item) => {
-            const Icon = item.icon;
-            const active = mode === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setMode(item.id)}
-                className={`inline-flex h-10 shrink-0 sm:shrink items-center justify-center gap-1.5 rounded-xl px-3 sm:px-2 text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                  active
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100/80 dark:hover:bg-zinc-800/80 hover:text-slate-900 dark:hover:text-zinc-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden lg:inline truncate">{item.label}</span>
-                <span className="lg:hidden truncate">{item.shortLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
 
       {/* MODE 1: CALCULATE (Casio fx-991EX Hardware Body + Side Inspector) */}
       {mode === 'calc' && (
