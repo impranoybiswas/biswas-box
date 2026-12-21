@@ -1863,7 +1863,7 @@ export function MotionMakerClient() {
   );
 
   return (
-    <ToolPageContainer className="max-w-7xl space-y-4">
+    <ToolPageContainer className="space-y-4">
       <ToolPageHeader
         title="Motion Maker"
         description="100% browser-based keyframe motion graphics studio — animate Bangla & English text, shapes, and logos & export MP4/WebM."

@@ -246,7 +246,7 @@ export function MotionTimeline({
               style={{ left: `${playheadPercent}%` }}
               className="absolute top-0 bottom-0 w-0.5 bg-emerald-500 pointer-events-none"
             >
-              <div className="w-2.5 h-2.5 -ml-[4px] bg-emerald-500 rotate-45 -mt-1 rounded-[1px]" />
+              <div className="w-2.5 h-2.5 -ml-1 bg-emerald-500 rotate-45 -mt-1 rounded-[1px]" />
             </div>
           </div>
         </div>

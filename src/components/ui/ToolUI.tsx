@@ -17,7 +17,7 @@ export function ToolPageContainer({
 }: ToolPageContainerProps) {
   return (
     <div
-      className={`mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 ${className}`.trim()}
+      className={`mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 ${className}`.trim()}
     >
       {children}
     </div>
@@ -49,10 +49,24 @@ export function ToolPageHeader({
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      window.dispatchEvent(new CustomEvent('biswas-fullscreen-change', { detail: active }));
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen && !document.fullscreenElement) {
+        setIsFullscreen(false);
+        window.dispatchEvent(new CustomEvent('biswas-fullscreen-change', { detail: false }));
+      }
+    };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const handleToggleFullscreen = async () => {
     try {

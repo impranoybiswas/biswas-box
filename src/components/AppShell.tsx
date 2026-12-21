@@ -206,7 +206,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Top Header (Logo Only + Clean Right Action Cluster) */}
-      <header className="md:hidden sticky top-0 z-30 h-15 px-3.5 flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md print:hidden">
+      <header
+        className={`${
+          isFullscreen ? 'hidden' : 'md:hidden'
+        } sticky top-0 z-30 h-15 px-3.5 flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md print:hidden`}
+      >
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -344,7 +348,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Right Column: Desktop Top Bar + Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="hidden md:flex sticky top-0 z-20 h-15 px-6 items-center justify-between border-b border-slate-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-900/75 backdrop-blur-md print:hidden">
+        <header
+          className={`${
+            isFullscreen ? 'hidden' : 'hidden md:flex'
+          } sticky top-0 z-20 h-15 px-6 items-center justify-between border-b border-slate-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-900/75 backdrop-blur-md print:hidden`}
+        >
           <div />
 
           <div className="flex items-center gap-2 shrink-0">

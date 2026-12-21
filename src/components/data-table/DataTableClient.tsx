@@ -530,7 +530,7 @@ export function DataTableClient() {
   const currentPage = table.state.pagination.pageIndex + 1;
 
   return (
-    <ToolPageContainer className="max-w-7xl print:max-w-none print:p-0 print:space-y-2">
+    <ToolPageContainer className="print:max-w-none print:p-0 print:space-y-2">
       <div className="print:hidden">
         <ToolPageHeader
           title="Universal Data Table"
