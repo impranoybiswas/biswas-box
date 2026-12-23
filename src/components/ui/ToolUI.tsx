@@ -295,7 +295,7 @@ interface ToolCardProps {
 export function ToolCard({ children, className = '' }: ToolCardProps) {
   return (
     <section
-      className={`rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 p-5 shadow-xs transition-all duration-200 ${className}`.trim()}
+      className={`rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/85 backdrop-blur-md p-4 sm:p-5 shadow-xs transition-all duration-200 ${className}`.trim()}
     >
       {children}
     </section>

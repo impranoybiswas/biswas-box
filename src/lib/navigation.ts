@@ -45,6 +45,7 @@ import {
   Film,
   Clapperboard,
   Atom,
+  Download,
 } from 'lucide-react';
 
 export type NavCategory =
@@ -180,6 +181,15 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/tools/data-table',
     description: 'Universal Excel, CSV, TSV & JSON viewer, editor & converter',
     icon: Table2,
+    category: 'Document & Media',
+  },
+  {
+    id: 'media-downloader',
+    label: 'Media Downloader',
+    shortLabel: 'Media DL',
+    href: '/tools/media-downloader',
+    description: 'Social video downloader & .m3u8 / HLS live stream to MP4',
+    icon: Download,
     category: 'Document & Media',
   },
   {

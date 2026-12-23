@@ -24,6 +24,7 @@ import {
 } from '@/utils/pdfProcessor';
 import { PDFDocument } from 'pdf-lib';
 import { ToolButton, ToolCard } from '@/components/ui/ToolUI';
+import { UrlImportInput } from '@/components/ui/UrlImportInput';
 
 export function WatermarkNumbersTab() {
   const [pdfMeta, setPdfMeta] = useState<{
@@ -244,29 +245,45 @@ export function WatermarkNumbersTab() {
       )}
 
       {!pdfMeta ? (
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/90 hover:border-emerald-400 p-10 sm:p-14 text-center transition cursor-pointer"
-        >
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-            {isLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin" />
-            ) : (
-              <Stamp className="w-6 h-6" />
-            )}
+        <div className="space-y-4">
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/90 hover:border-emerald-400 p-10 sm:p-14 text-center transition cursor-pointer"
+          >
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
+              {isLoading ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : (
+                <Stamp className="w-6 h-6" />
+              )}
+            </div>
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
+              Select a PDF to Add Page Numbers &amp; Watermark
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+              Customize numbering format, positions, opacity, angle, and preview live before saving
+            </p>
+            <div className="mt-4">
+              <ToolButton variant="primary" disabled={isLoading}>
+                <Upload className="w-4 h-4" />
+                <span>{isLoading ? 'Loading PDF...' : 'Choose PDF File'}</span>
+              </ToolButton>
+            </div>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-            Select a PDF to Add Page Numbers &amp; Watermark
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Customize numbering format, positions, opacity, angle, and preview live before saving
-          </p>
-          <div className="mt-4">
-            <ToolButton variant="primary" disabled={isLoading}>
-              <Upload className="w-4 h-4" />
-              <span>{isLoading ? 'Loading PDF...' : 'Choose PDF File'}</span>
-            </ToolButton>
-          </div>
+
+          <ToolCard className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+              Or Load PDF from URL
+            </div>
+            <UrlImportInput
+              placeholder="https://example.com/document.pdf"
+              buttonLabel="Load PDF"
+              defaultFilename="remote-document.pdf"
+              onImport={async ({ file }) => {
+                await handleFileSelected(file);
+              }}
+            />
+          </ToolCard>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -275,7 +292,7 @@ export function WatermarkNumbersTab() {
             <ToolCard className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-200">
                 <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span className="font-semibold truncate max-w-[180px]">{pdfMeta.name}</span>
+                <span className="font-semibold truncate max-w-45">{pdfMeta.name}</span>
                 <span className="text-slate-400">
                   ({pdfMeta.pageCount}p · {formatBytes(pdfMeta.size)})
                 </span>
@@ -576,7 +593,7 @@ export function WatermarkNumbersTab() {
               <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 p-3 flex items-center justify-center overflow-hidden">
                 <canvas
                   ref={previewCanvasRef}
-                  className="max-w-full max-h-[540px] h-auto rounded-md shadow-sm"
+                  className="max-w-full max-h-135 h-auto rounded-md shadow-sm"
                 />
               </div>
             </ToolCard>

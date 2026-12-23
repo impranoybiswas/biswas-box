@@ -62,9 +62,11 @@ import {
   type WatermarkConfig,
 } from '@/utils/imageLayerEngine';
 import {
+  ToolCard,
   ToolPageContainer,
   ToolPageHeader,
 } from '@/components/ui/ToolUI';
+import { UrlImportInput } from '@/components/ui/UrlImportInput';
 
 type StudioMode = 'single' | 'batch' | 'svg' | 'collage';
 type StudioTab = 'resize' | 'compress' | 'crop' | 'convert' | 'layers' | 'watermark';
@@ -922,43 +924,60 @@ export function ImageToolsClient() {
 
           {/* Upload Dropzone (Initial Empty State) */}
           {!source ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDraggingOver(true);
-          }}
-          onDragLeave={() => setIsDraggingOver(false)}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
+        <div className="space-y-4">
+          <div
+            onDragOver={(e) => {
               e.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          className={`rounded-3xl border-2 border-dashed p-10 sm:p-16 text-center transition cursor-pointer flex flex-col items-center justify-center gap-4 ${
-            isDraggingOver
-              ? 'border-emerald-500 bg-emerald-500/10'
-              : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/80 hover:border-emerald-500/60 hover:bg-slate-50/70 dark:hover:bg-zinc-900'
-          }`}
-        >
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-            <Upload className="w-8 h-8" />
+              setIsDraggingOver(true);
+            }}
+            onDragLeave={() => setIsDraggingOver(false)}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            className={`rounded-3xl border-2 border-dashed p-10 sm:p-16 text-center transition cursor-pointer flex flex-col items-center justify-center gap-4 ${
+              isDraggingOver
+                ? 'border-emerald-500 bg-emerald-500/10'
+                : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/80 hover:border-emerald-500/60 hover:bg-slate-50/70 dark:hover:bg-zinc-900'
+            }`}
+          >
+            <div className="w-16 h-16 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <Upload className="w-8 h-8" />
+            </div>
+            <div className="space-y-1.5 max-w-md">
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
+                Drop your image(s) here, or click to browse
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+                Supports JPG, PNG, WebP, BMP, and GIF. Select 1 image for precision editing or multiple images to automatically launch Batch Edit.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-medium shadow-xs">
+              <FileImage className="w-4 h-4" />
+              <span>Choose Image(s)</span>
+            </span>
           </div>
-          <div className="space-y-1.5 max-w-md">
-            <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              Drop your image(s) here, or click to browse
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              Supports JPG, PNG, WebP, BMP, and GIF. Select 1 image for precision editing or multiple images to automatically launch Batch Edit.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-medium shadow-xs">
-            <FileImage className="w-4 h-4" />
-            <span>Choose Image(s)</span>
-          </span>
+
+          <ToolCard className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+              Or Load Image from URL
+            </div>
+            <UrlImportInput
+              placeholder="https://example.com/image.png"
+              buttonLabel="Load Image"
+              defaultFilename="remote-image.png"
+              acceptHint="Fetches public PNG, JPG, WebP, SVG, or GIF URLs via local proxy to prevent canvas tainting."
+              onImport={async ({ file }) => {
+                await handleFileSelect(file);
+              }}
+            />
+          </ToolCard>
         </div>
       ) : (
         /* Studio Workspace */

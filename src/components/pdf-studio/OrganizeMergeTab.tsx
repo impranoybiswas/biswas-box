@@ -24,6 +24,7 @@ import {
   type OrganizePageItem,
 } from '@/utils/pdfProcessor';
 import { ToolButton, ToolCard } from '@/components/ui/ToolUI';
+import { UrlImportInput } from '@/components/ui/UrlImportInput';
 
 export function OrganizeMergeTab() {
   const [sourceDocs, setSourceDocs] = useState<Record<string, LoadedPdfDocument>>({});
@@ -219,43 +220,62 @@ export function OrganizeMergeTab() {
 
       {/* Dropzone (Initial empty state or compact add-more bar) */}
       {pages.length === 0 ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDraggingUpload(true);
-          }}
-          onDragLeave={() => setIsDraggingUpload(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDraggingUpload(false);
-            void handleFilesSelected(e.dataTransfer.files);
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          className={`rounded-2xl border-2 border-dashed p-10 sm:p-14 text-center transition-all duration-200 cursor-pointer ${
-            isDraggingUpload
-              ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
-              : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/90 hover:border-emerald-400'
-          }`}
-        >
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-            {isLoadingFiles ? (
-              <Loader2 className="w-6 h-6 animate-spin" />
-            ) : (
-              <Upload className="w-6 h-6" />
-            )}
+        <div className="space-y-4">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingUpload(true);
+            }}
+            onDragLeave={() => setIsDraggingUpload(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingUpload(false);
+              void handleFilesSelected(e.dataTransfer.files);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`rounded-2xl border-2 border-dashed p-10 sm:p-14 text-center transition-all duration-200 cursor-pointer ${
+              isDraggingUpload
+                ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
+                : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/90 hover:border-emerald-400'
+            }`}
+          >
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
+              {isLoadingFiles ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : (
+                <Upload className="w-6 h-6" />
+              )}
+            </div>
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
+              Drop one or multiple PDF files here
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+              Reorder, rotate, duplicate, delete pages, or merge multiple PDFs completely offline
+            </p>
+            <div className="mt-4">
+              <ToolButton variant="primary" disabled={isLoadingFiles}>
+                <FilePlus2 className="w-4 h-4" />
+                <span>{isLoadingFiles ? 'Loading PDFs...' : 'Choose PDF Files'}</span>
+              </ToolButton>
+            </div>
           </div>
-          <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-            Drop one or multiple PDF files here
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Reorder, rotate, duplicate, delete pages, or merge multiple PDFs completely offline
-          </p>
-          <div className="mt-4">
-            <ToolButton variant="primary" disabled={isLoadingFiles}>
-              <FilePlus2 className="w-4 h-4" />
-              <span>{isLoadingFiles ? 'Loading PDFs...' : 'Choose PDF Files'}</span>
-            </ToolButton>
-          </div>
+
+          <ToolCard className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+              Or Load PDF from URL
+            </div>
+            <UrlImportInput
+              placeholder="https://example.com/document.pdf"
+              buttonLabel="Load PDF"
+              defaultFilename="remote-document.pdf"
+              acceptHint="Fetches public .pdf URLs via local proxy and loads pages into the studio."
+              onImport={async ({ file }) => {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                await handleFilesSelected(dt.files);
+              }}
+            />
+          </ToolCard>
         </div>
       ) : (
         <>

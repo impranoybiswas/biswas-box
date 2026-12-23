@@ -50,6 +50,7 @@ import {
   loadImageFromFile,
 } from '@/utils/imageProcessor';
 import { ToolButton, ToolCard } from '@/components/ui/ToolUI';
+import { UrlImportInput } from '@/components/ui/UrlImportInput';
 
 type LayoutFilterTab = 'matched' | 'all' | '2' | '3' | '4' | '5-6' | '7-9+';
 
@@ -715,47 +716,64 @@ export function CollageMaker({ isActive = true }: { isActive?: boolean }) {
 
       {/* Initial Empty Upload Dropzone */}
       {assets.length === 0 ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDraggingUpload(true);
-          }}
-          onDragLeave={() => setIsDraggingUpload(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDraggingUpload(false);
-            void handleAddFiles(Array.from(e.dataTransfer.files));
-          }}
-          onClick={() => addImagesInputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
+        <div className="space-y-4">
+          <div
+            onDragOver={(e) => {
               e.preventDefault();
-              addImagesInputRef.current?.click();
-            }
-          }}
-          className={`rounded-3xl border-2 border-dashed p-10 sm:p-16 text-center transition cursor-pointer flex flex-col items-center justify-center gap-4 ${
-            isDraggingUpload
-              ? 'border-emerald-500 bg-emerald-500/10'
-              : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/80 hover:border-emerald-500/60 hover:bg-slate-50/70 dark:hover:bg-zinc-900'
-          }`}
-        >
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-            <LayoutGrid className="w-8 h-8" />
+              setIsDraggingUpload(true);
+            }}
+            onDragLeave={() => setIsDraggingUpload(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingUpload(false);
+              void handleAddFiles(Array.from(e.dataTransfer.files));
+            }}
+            onClick={() => addImagesInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                addImagesInputRef.current?.click();
+              }
+            }}
+            className={`rounded-3xl border-2 border-dashed p-10 sm:p-16 text-center transition cursor-pointer flex flex-col items-center justify-center gap-4 ${
+              isDraggingUpload
+                ? 'border-emerald-500 bg-emerald-500/10'
+                : 'border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/80 hover:border-emerald-500/60 hover:bg-slate-50/70 dark:hover:bg-zinc-900'
+            }`}
+          >
+            <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <LayoutGrid className="w-8 h-8" />
+            </div>
+            <div className="space-y-1.5 max-w-md">
+              <p className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
+                Drop Atleast 2 Photos to create a Collage
+              </p>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+                Select multiple JPG, PNG, WebP or GIF images, or paste with Ctrl+V. Smart grids auto-adapt to your photo count.
+              </p>
+            </div>
+            <ToolButton variant="primary" type="button">
+              <Upload className="w-4 h-4" />
+              <span>Select Photos</span>
+            </ToolButton>
           </div>
-          <div className="space-y-1.5 max-w-md">
-            <p className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              Drop Atleast 2 Photos to create a Collage
-            </p>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-              Select multiple JPG, PNG, WebP or GIF images, or paste with Ctrl+V. Smart grids auto-adapt to your photo count.
-            </p>
-          </div>
-          <ToolButton variant="primary" type="button">
-            <Upload className="w-4 h-4" />
-            <span>Select Photos</span>
-          </ToolButton>
+
+          <ToolCard className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+              Or Add Image from URL
+            </div>
+            <UrlImportInput
+              placeholder="https://example.com/photo.jpg"
+              buttonLabel="Add Image"
+              defaultFilename="collage-image.png"
+              acceptHint="Loads public PNG, JPG, WebP, or GIF URLs without canvas tainting."
+              onImport={async ({ file }) => {
+                await handleAddFiles([file]);
+              }}
+            />
+          </ToolCard>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

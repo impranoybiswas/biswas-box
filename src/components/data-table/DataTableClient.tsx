@@ -37,6 +37,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderOpen,
+  Globe,
   Plus,
   Printer,
   Search,
@@ -48,6 +49,7 @@ import {
   X,
 } from 'lucide-react';
 import { ToolButton, ToolCard, ToolPageContainer, ToolPageHeader, ToolToast } from '@/components/ui/ToolUI';
+import { UrlImportInput } from '@/components/ui/UrlImportInput';
 import {
   collectColumns,
   computeNumericColumnStats,
@@ -69,7 +71,7 @@ import {
 } from '@/utils/dataTableParser';
 
 type DensityMode = 'compact' | 'normal' | 'comfortable';
-type InputTab = 'upload' | 'paste';
+type InputTab = 'upload' | 'paste' | 'url';
 
 interface TableRowRecord {
   __rowIndex: number;
@@ -598,6 +600,18 @@ export function DataTableClient() {
                 <FileText className="w-3.5 h-3.5" />
                 <span>Paste Raw Data</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setInputTab('url')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  inputTab === 'url'
+                    ? 'bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                <span>From URL</span>
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -665,7 +679,7 @@ export function DataTableClient() {
                 <span className="font-mono">.json</span> — zero server uploads
               </p>
             </div>
-          ) : (
+          ) : inputTab === 'paste' ? (
             <div className="space-y-3">
               <textarea
                 rows={7}
@@ -687,6 +701,34 @@ export function DataTableClient() {
                   <span>Parse into Table</span>
                 </ToolButton>
               </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-slate-50/60 dark:bg-zinc-950/40 p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  Import Table from Public URL
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Load remote <span className="font-mono">.csv</span>, <span className="font-mono">.tsv</span>, <span className="font-mono">.json</span>, <span className="font-mono">.xlsx</span>, or public Google Sheets CSV export links.
+                </p>
+              </div>
+              <UrlImportInput
+                placeholder="https://example.com/dataset.csv"
+                buttonLabel="Load Table"
+                defaultFilename="remote-dataset.csv"
+                onImport={async ({ file }) => {
+                  setIsParsing(true);
+                  setErrorMsg(null);
+                  try {
+                    const parsed = await parseDataFile(file);
+                    applyParsedResult(parsed, file.name);
+                  } catch (err) {
+                    setErrorMsg(err instanceof Error ? err.message : 'Failed to parse remote file.');
+                  } finally {
+                    setIsParsing(false);
+                  }
+                }}
+              />
             </div>
           )}
         </ToolCard>

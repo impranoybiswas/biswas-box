@@ -24,6 +24,7 @@ import {
   type LoadedPdfDocument,
 } from '@/utils/pdfProcessor';
 import { ToolButton, ToolCard } from '@/components/ui/ToolUI';
+import { UrlImportInput } from '@/components/ui/UrlImportInput';
 
 type SplitActionMode = 'extract' | 'individual' | 'interval';
 
@@ -167,37 +168,53 @@ export function SplitExtractTab() {
       )}
 
       {!doc ? (
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/90 hover:border-emerald-400 p-10 sm:p-14 text-center transition cursor-pointer"
-        >
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-            {isLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin" />
-            ) : (
-              <Scissors className="w-6 h-6" />
-            )}
-          </div>
-          <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
-            Select a PDF to Split or Extract Pages
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
-            Extract custom ranges, split every page into individual PDFs (.zip), or split by interval
-          </p>
-          {isLoading && (
-            <div className="mx-auto mt-4 max-w-xs h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden">
-              <div
-                className="h-full bg-emerald-600 transition-all duration-200"
-                style={{ width: `${loadProgress}%` }}
-              />
+        <div className="space-y-4">
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className="rounded-2xl border-2 border-dashed border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900/90 hover:border-emerald-400 p-10 sm:p-14 text-center transition cursor-pointer"
+          >
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
+              {isLoading ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : (
+                <Scissors className="w-6 h-6" />
+              )}
             </div>
-          )}
-          <div className="mt-4">
-            <ToolButton variant="primary" disabled={isLoading}>
-              <Upload className="w-4 h-4" />
-              <span>{isLoading ? `Loading (${loadProgress}%)...` : 'Choose PDF File'}</span>
-            </ToolButton>
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-zinc-100">
+              Select a PDF to Split or Extract Pages
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-zinc-400">
+              Extract custom ranges, split every page into individual PDFs (.zip), or split by interval
+            </p>
+            {isLoading && (
+              <div className="mx-auto mt-4 max-w-xs h-2 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 transition-all duration-200"
+                  style={{ width: `${loadProgress}%` }}
+                />
+              </div>
+            )}
+            <div className="mt-4">
+              <ToolButton variant="primary" disabled={isLoading}>
+                <Upload className="w-4 h-4" />
+                <span>{isLoading ? `Loading (${loadProgress}%)...` : 'Choose PDF File'}</span>
+              </ToolButton>
+            </div>
           </div>
+
+          <ToolCard className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+              Or Load PDF from URL
+            </div>
+            <UrlImportInput
+              placeholder="https://example.com/document.pdf"
+              buttonLabel="Load PDF"
+              defaultFilename="remote-document.pdf"
+              onImport={async ({ file }) => {
+                await handleFileLoad(file);
+              }}
+            />
+          </ToolCard>
         </div>
       ) : (
         <>

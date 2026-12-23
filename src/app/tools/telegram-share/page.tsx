@@ -10,6 +10,7 @@ import {
   Download,
   ExternalLink,
   FileUp,
+  Globe,
   HardDrive,
   Loader2,
   QrCode,
@@ -32,6 +33,7 @@ import {
   ToolPageContainer,
   ToolPageHeader,
 } from "@/components/ui/ToolUI";
+import { UrlImportInput } from "@/components/ui/UrlImportInput";
 import {
   ShareFileIcon,
   ShareQrPreview,
@@ -115,6 +117,8 @@ export default function TelegramCloudSharePage() {
   const [loadingCloud, setLoadingCloud] = useState(false);
 
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [uploadSourceTab, setUploadSourceTab] = useState<"file" | "url">("file");
+  const [pendingRemoteFile, setPendingRemoteFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadFileName, setUploadFileName] = useState("");
   const [uploadFileSize, setUploadFileSize] = useState(0);
@@ -346,7 +350,117 @@ export default function TelegramCloudSharePage() {
         className="hidden"
       />
 
-      {/* Upload Dropzone */}
+      {/* Source Switcher: Local File vs Share from URL */}
+      <div className="inline-flex rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
+        <button
+          type="button"
+          onClick={() => setUploadSourceTab("file")}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+            uploadSourceTab === "file"
+              ? "bg-emerald-600 text-white shadow-xs"
+              : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
+          }`}
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>Local File</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setUploadSourceTab("url")}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+            uploadSourceTab === "url"
+              ? "bg-emerald-600 text-white shadow-xs"
+              : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
+          }`}
+        >
+          <Globe className="w-3.5 h-3.5" />
+          <span>Share from URL</span>
+        </button>
+      </div>
+
+      {/* Upload Dropzone or URL Importer */}
+      {uploadSourceTab === "url" ? (
+        <ToolCard className="space-y-4">
+          <div>
+            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-zinc-100">
+              Fetch &amp; Share Remote File via Cloud Share
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              Enter any public file URL (up to 50 MB). Preview its size and type before generating a share link.
+            </p>
+          </div>
+
+          <UrlImportInput
+            placeholder="https://example.com/report.pdf"
+            buttonLabel="Fetch File"
+            defaultFilename="shared-file"
+            disabled={isUploading}
+            onImport={({ file }) => {
+              if (file.size > MAX_UPLOAD_BYTES) {
+                setUploadError("Fetched file exceeds the 50 MB Cloud Share limit.");
+                setPendingRemoteFile(null);
+                return;
+              }
+              setUploadError(null);
+              setPendingRemoteFile(file);
+            }}
+          />
+
+          {pendingRemoteFile && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <ShareFileIcon
+                  mimeType={pendingRemoteFile.type || "application/octet-stream"}
+                  fileName={pendingRemoteFile.name}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate">
+                    {pendingRemoteFile.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    {formatReadableFileType(
+                      pendingRemoteFile.type || "application/octet-stream",
+                      pendingRemoteFile.name,
+                    )}{" "}
+                    · {formatBytes(pendingRemoteFile.size)}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <ToolButton
+                  variant="secondary"
+                  disabled={isUploading}
+                  onClick={() => setPendingRemoteFile(null)}
+                >
+                  Clear
+                </ToolButton>
+                <ToolButton
+                  variant="primary"
+                  disabled={isUploading}
+                  onClick={() => {
+                    const target = pendingRemoteFile;
+                    setPendingRemoteFile(null);
+                    void handleUploadFile(target);
+                  }}
+                >
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CloudUpload className="w-3.5 h-3.5" />
+                      <span>Send &amp; Share</span>
+                    </>
+                  )}
+                </ToolButton>
+              </div>
+            </div>
+          )}
+        </ToolCard>
+      ) : (
       <section
         onDragOver={(e) => {
           e.preventDefault();
@@ -427,6 +541,7 @@ export default function TelegramCloudSharePage() {
           </>
         )}
       </section>
+      )}
 
       {uploadError && (
         <div className="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-xs sm:text-sm text-rose-700 dark:text-rose-300">

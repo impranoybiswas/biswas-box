@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Box,
-  ChevronLeft,
-  ChevronRight,
   Code2,
   ExternalLink,
   Menu,
@@ -83,48 +81,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         className={`${
           isFullscreen ? 'hidden' : 'hidden md:flex'
-        } flex-col shrink-0 sticky top-0 h-screen border-r border-slate-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-900/75 backdrop-blur-md transition-all duration-200 z-30 print:hidden ${
-          collapsed ? 'w-19' : 'w-64'
+        } flex-col shrink-0 sticky top-0 h-screen border-r border-slate-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-900/80 backdrop-blur-xl transition-all duration-200 ease-out z-30 print:hidden ${
+          collapsed ? 'w-16' : 'w-64'
         }`}
       >
-        {/* Brand Header */}
-        <div className="h-15 px-4 flex items-center justify-between border-b border-slate-200/70 dark:border-zinc-800/70">
-          <Link
-            href="/"
-            className={`flex items-center gap-2.5 overflow-hidden ${
-              collapsed ? 'justify-center w-full' : ''
-            }`}
+        {/* Top Hamburger + Brand Header (matches clean collapsible icon-rail pattern) */}
+        <div
+          className={`h-15 flex items-center border-b border-slate-200/70 dark:border-zinc-800/70 ${
+            collapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={handleToggleCollapse}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800/80 active:scale-95 transition cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
-              <Box className="w-5 h-5" />
-            </div>
-            {!collapsed && (
+            <Menu className="w-4.5 h-4.5" />
+          </button>
+
+          {!collapsed && (
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden group"
+            >
+              <div className="w-8 h-8 rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
+                <Box className="w-4.5 h-4.5" />
+              </div>
               <div className="min-w-0">
-                <div className="font-semibold text-base tracking-tight text-slate-900 dark:text-zinc-100 leading-tight truncate">
+                <div className="font-semibold text-sm tracking-tight text-slate-900 dark:text-zinc-100 leading-tight truncate">
                   Biswas Box
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
                   Daily Utility Hub
                 </div>
               </div>
-            )}
-          </Link>
-
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={handleToggleCollapse}
-              title="Collapse sidebar"
-              aria-label="Collapse sidebar"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+            </Link>
           )}
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label="Primary Navigation">
+        <nav
+          className={`flex-1 overflow-y-auto ${
+            collapsed ? 'px-2 py-3 space-y-1.5 flex flex-col items-center' : 'p-3 space-y-1'
+          }`}
+          aria-label="Primary Navigation"
+        >
           {!collapsed && (
             <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Workspace & Tools
@@ -138,12 +142,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.id}
                 href={item.href}
                 title={collapsed ? item.label : undefined}
-                className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
-                  collapsed ? 'justify-center px-2' : ''
+                aria-label={item.label}
+                className={`group flex items-center transition-all duration-150 ${
+                  collapsed
+                    ? 'w-10 h-10 justify-center rounded-xl'
+                    : 'w-full gap-3 rounded-xl px-3 py-2.5 text-sm font-medium'
                 } ${
                   active
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shadow-2xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/70 hover:text-slate-900 dark:hover:text-zinc-100 border border-transparent'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 shadow-2xs'
+                    : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100/90 dark:hover:bg-zinc-800/75 hover:text-slate-900 dark:hover:text-zinc-100 border border-transparent'
                 }`}
               >
                 <Icon
@@ -157,18 +164,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-
-          {collapsed && (
-            <button
-              type="button"
-              onClick={handleToggleCollapse}
-              title="Expand sidebar"
-              aria-label="Expand sidebar"
-              className="w-full flex items-center justify-center p-2 mt-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
         </nav>
 
         {/* Sidebar Footer — About Developer */}
@@ -351,9 +346,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header
           className={`${
             isFullscreen ? 'hidden' : 'hidden md:flex'
-          } sticky top-0 z-20 h-15 px-6 items-center justify-between border-b border-slate-200/70 dark:border-zinc-800/70 bg-white/80 dark:bg-zinc-900/75 backdrop-blur-md print:hidden`}
+          } sticky top-0 z-20 h-15 px-5 lg:px-6 items-center justify-between gap-4 border-b border-slate-200/70 dark:border-zinc-800/70 bg-white/85 dark:bg-zinc-900/80 backdrop-blur-xl print:hidden`}
         >
-          <div />
+          <div className="flex items-center gap-3 min-w-0">
+            {collapsed && (
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 min-w-0 group"
+              >
+                <div className="w-8 h-8 rounded-xl bg-linear-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
+                  <Box className="w-4.5 h-4.5" />
+                </div>
+                <span className="font-semibold text-sm tracking-tight text-slate-900 dark:text-zinc-100 truncate">
+                  Biswas Box
+                </span>
+              </Link>
+            )}
+          </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <ToolSearchButton />
