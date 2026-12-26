@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ClipboardPaste, Globe, Loader2 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { ClipboardPaste, Globe, Loader2, LogIn } from 'lucide-react';
+import { signIn, useSession } from '@/lib/auth-client';
 
 export interface UrlImportResult {
   file: File;
@@ -76,9 +78,25 @@ export function UrlImportInput({
   disabled = false,
   className = '',
 }: UrlImportInputProps) {
+  const pathname = usePathname();
+  const { data: session, isPending: sessionPending } = useSession();
+  const isSignedIn = Boolean(session?.user);
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  const handleSignIn = async () => {
+    setSigningIn(true);
+    try {
+      await signIn.social({
+        provider: 'google',
+        callbackURL: pathname || '/',
+      });
+    } catch {
+      setSigningIn(false);
+    }
+  };
 
   const handlePaste = async () => {
     try {
@@ -184,7 +202,7 @@ export function UrlImportInput({
         <button
           type="button"
           onClick={() => void handleFetch()}
-          disabled={disabled || loading || !url.trim()}
+          disabled={disabled || loading || !url.trim() || (!sessionPending && !isSignedIn)}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white px-4 text-xs font-semibold shadow-xs transition cursor-pointer"
         >
           {loading ? (
@@ -197,6 +215,21 @@ export function UrlImportInput({
           )}
         </button>
       </div>
+
+      {!sessionPending && !isSignedIn && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+          <span>Sign in required to fetch remote URLs via proxy.</span>
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={() => void handleSignIn()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+          >
+            <LogIn className="w-3 h-3" />
+            <span>{signingIn ? 'Redirecting...' : 'Sign in'}</span>
+          </button>
+        </div>
+      )}
 
       {acceptHint && !error && (
         <p className="text-[11px] text-slate-500 dark:text-zinc-400">

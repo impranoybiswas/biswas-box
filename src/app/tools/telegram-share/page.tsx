@@ -13,6 +13,7 @@ import {
   Globe,
   HardDrive,
   Loader2,
+  LogIn,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -379,7 +380,31 @@ export default function TelegramCloudSharePage() {
       </div>
 
       {/* Upload Dropzone or URL Importer */}
-      {uploadSourceTab === "url" ? (
+      {!sessionPending && !isAuthenticated ? (
+        <ToolCard className="border-amber-500/35 bg-amber-500/5 p-6 sm:p-8 text-center space-y-3">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <LogIn className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 max-w-md mx-auto">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
+              Sign in required to upload &amp; share files
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300">
+              Please sign in with Google to upload files or share remote URLs through Cloud Share.
+            </p>
+          </div>
+          <div>
+            <ToolButton
+              variant="primary"
+              disabled={signingIn}
+              onClick={() => void handleSignIn()}
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{signingIn ? "Redirecting..." : "Sign in with Google"}</span>
+            </ToolButton>
+          </div>
+        </ToolCard>
+      ) : uploadSourceTab === "url" ? (
         <ToolCard className="space-y-4">
           <div>
             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-zinc-100">

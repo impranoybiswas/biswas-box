@@ -2,6 +2,7 @@
 
 import React, { Suspense, useState } from 'react';
 import {
+  FileText,
   Image as ImageIcon,
   Layers,
   Scissors,
@@ -13,13 +14,15 @@ import { OrganizeMergeTab } from '@/components/pdf-studio/OrganizeMergeTab';
 import { SplitExtractTab } from '@/components/pdf-studio/SplitExtractTab';
 import { ImagesPdfConverterTab } from '@/components/pdf-studio/ImagesPdfConverterTab';
 import { WatermarkNumbersTab } from '@/components/pdf-studio/WatermarkNumbersTab';
+import { DocsToPdfTab } from '@/components/pdf-studio/DocsToPdfTab';
 
-type PdfStudioMode = 'organize' | 'split' | 'convert' | 'watermark';
+type PdfStudioMode = 'organize' | 'split' | 'convert' | 'docs' | 'watermark';
 
 const PDF_MODES: readonly PdfStudioMode[] = [
   'organize',
   'split',
   'convert',
+  'docs',
   'watermark',
 ];
 
@@ -48,6 +51,12 @@ const STUDIO_TABS: Array<{
     icon: ImageIcon,
   },
   {
+    id: 'docs',
+    label: 'Docs / PPT → PDF',
+    shortLabel: 'Docs → PDF',
+    icon: FileText,
+  },
+  {
     id: 'watermark',
     label: 'Numbers & Watermark',
     shortLabel: 'Watermark',
@@ -72,10 +81,10 @@ export default function PdfStudioPage() {
         description="Merge, organize, split, convert images ⇄ PDF, and add page numbers or watermarks locally in your browser."
       />
 
-      {/* 4-Mode Switcher Bar */}
+      {/* 5-Mode Switcher Bar */}
       <nav
         aria-label="PDF Studio Modes"
-        className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs"
+        className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-zinc-900/90 p-1.5 shadow-xs"
       >
         {STUDIO_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -103,6 +112,7 @@ export default function PdfStudioPage() {
       {activeMode === 'organize' && <OrganizeMergeTab />}
       {activeMode === 'split' && <SplitExtractTab />}
       {activeMode === 'convert' && <ImagesPdfConverterTab />}
+      {activeMode === 'docs' && <DocsToPdfTab />}
       {activeMode === 'watermark' && <WatermarkNumbersTab />}
     </ToolPageContainer>
   );

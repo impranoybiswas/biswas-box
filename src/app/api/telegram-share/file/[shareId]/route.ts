@@ -8,11 +8,43 @@ import {
   resolveTelegramDownloadPath,
 } from '@/lib/telegramStorage';
 
-function buildContentDisposition(
-  mode: 'preview' | 'download',
+const INLINE_PREVIEW_ALLOWLIST = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/avif',
+  'video/mp4',
+  'video/webm',
+  'video/ogg',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
+  'audio/aac',
+  'application/pdf',
+  'text/plain',
+]);
+
+export function normalizeMimeType(mimeType: string | null | undefined): string {
+  return (mimeType || 'application/octet-stream')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+}
+
+export function isInlinePreviewAllowed(mimeType: string | null | undefined): boolean {
+  return INLINE_PREVIEW_ALLOWLIST.has(normalizeMimeType(mimeType));
+}
+
+export function buildContentDisposition(
+  dispositionType: 'inline' | 'attachment',
   fileName: string
 ): string {
-  const dispositionType = mode === 'download' ? 'attachment' : 'inline';
   const asciiFallback =
     fileName
       .replace(/[\r\n"\\]/g, '_')
@@ -25,21 +57,33 @@ function buildContentDisposition(
   return `${dispositionType}; filename="${asciiFallback}"; filename*=UTF-8''${encodedUtf8}`;
 }
 
-function getSafeResponseContentType(
-  mimeType: string,
-  mode: 'preview' | 'download'
-): string {
-  const normalized = (mimeType || 'application/octet-stream').toLowerCase();
-  // Prevent same-origin inline execution of active HTML/SVG payloads
-  if (
-    mode === 'preview' &&
-    (normalized.includes('text/html') ||
-      normalized.includes('application/xhtml+xml') ||
-      normalized.includes('image/svg+xml'))
-  ) {
-    return 'text/plain; charset=utf-8';
-  }
-  return mimeType || 'application/octet-stream';
+export function resolveTelegramFileResponsePolicy(
+  mimeType: string | null | undefined,
+  requestedMode: 'preview' | 'download',
+  fileName: string
+): {
+  contentType: string;
+  contentDisposition: string;
+  csp: string;
+  isInline: boolean;
+} {
+  const baseMime = normalizeMimeType(mimeType);
+  const canInline = requestedMode === 'preview' && isInlinePreviewAllowed(baseMime);
+  const dispositionType = canInline ? 'inline' : 'attachment';
+
+  const contentType =
+    baseMime === 'text/plain' ? 'text/plain; charset=utf-8' : baseMime;
+
+  const csp = canInline
+    ? "default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'self'; style-src 'unsafe-inline'; script-src 'none'; frame-ancestors 'self'"
+    : "sandbox; default-src 'none'";
+
+  return {
+    contentType,
+    contentDisposition: buildContentDisposition(dispositionType, fileName),
+    csp,
+    isInline: canInline,
+  };
 }
 
 export async function GET(
@@ -91,19 +135,20 @@ export async function GET(
       void incrementSharedFileDownloadCount(shareId).catch(() => {});
     }
 
+    const policy = resolveTelegramFileResponsePolicy(
+      record.mimeType,
+      mode,
+      record.fileName
+    );
+
     const responseHeaders = new Headers();
-    responseHeaders.set(
-      'Content-Type',
-      getSafeResponseContentType(record.mimeType, mode)
-    );
-    responseHeaders.set(
-      'Content-Disposition',
-      buildContentDisposition(mode, record.fileName)
-    );
+    responseHeaders.set('Content-Type', policy.contentType);
+    responseHeaders.set('Content-Disposition', policy.contentDisposition);
+    responseHeaders.set('Content-Security-Policy', policy.csp);
     responseHeaders.set('X-Content-Type-Options', 'nosniff');
     responseHeaders.set(
       'Cache-Control',
-      mode === 'preview' ? 'private, max-age=120' : 'no-store'
+      policy.isInline ? 'private, max-age=120' : 'no-store'
     );
 
     const contentLength = upstreamRes.headers['content-length'];
@@ -141,7 +186,7 @@ export async function GET(
         error:
           status === 413
             ? 'This file exceeds Telegram Bot API’s 20 MB download limit for hosted bots.'
-            : message,
+            : 'Failed to retrieve file.',
       },
       { status }
     );

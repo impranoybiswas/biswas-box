@@ -13,6 +13,7 @@ import {
   History,
   Image as ImageIcon,
   Loader2,
+  LogIn,
   Music,
   Play,
   Radio,
@@ -24,6 +25,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { signIn, useSession } from '@/lib/auth-client';
 import { useLocalStorageState, useMounted } from '@/hooks/useClientStorage';
 import {
   ToolButton,
@@ -123,6 +125,9 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 
 export function MediaDownloader() {
   const mounted = useMounted();
+  const { data: session, isPending: sessionPending } = useSession();
+  const isSignedIn = Boolean(session?.user);
+  const [signingIn, setSigningIn] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [activeTab, setActiveTab] = useState<ActiveTab>('social');
   const [toast, setToast] = useState<string | null>(null);
@@ -749,6 +754,37 @@ export function MediaDownloader() {
       {/* TAB 1: Video & Social Links */}
       {activeTab === 'social' && (
         <div className="space-y-4">
+          {!sessionPending && !isSignedIn && (
+            <ToolCard className="border-amber-500/35 bg-amber-500/5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  Sign in required for server-side media downloads
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-zinc-300">
+                  Sign in with Google to inspect and download social video links or use the CORS proxy. Public non-CORS <span className="font-mono">.m3u8</span> streams still work in your browser.
+                </p>
+              </div>
+              <ToolButton
+                variant="primary"
+                disabled={signingIn}
+                onClick={async () => {
+                  setSigningIn(true);
+                  try {
+                    await signIn.social({
+                      provider: 'google',
+                      callbackURL: '/tools/media-downloader',
+                    });
+                  } catch {
+                    setSigningIn(false);
+                  }
+                }}
+              >
+                <LogIn className="w-4 h-4" />
+                <span>{signingIn ? 'Redirecting...' : 'Sign in with Google'}</span>
+              </ToolButton>
+            </ToolCard>
+          )}
+
           {socialError && (
             <div
               role="alert"

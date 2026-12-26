@@ -9,7 +9,6 @@ import {
   Download,
   Link as LinkIcon,
   QrCode,
-  ScanLine,
   Smartphone,
   Wifi,
 } from "lucide-react";
@@ -22,12 +21,11 @@ import {
   type VCardQrConfig,
   type WifiQrConfig,
 } from "@/utils/qrBarcodeUtils";
-import { CodeScannerPanel } from "@/components/qr-barcode/CodeScannerPanel";
 import { ToolPageContainer, ToolPageHeader } from "@/components/ui/ToolUI";
 import { TabQuerySync } from "@/components/ui/TabQuerySync";
 
-type GeneratorMode = "qr" | "barcode" | "scan";
-const GENERATOR_MODES: readonly GeneratorMode[] = ["qr", "barcode", "scan"];
+type GeneratorMode = "qr" | "barcode";
+const GENERATOR_MODES: readonly GeneratorMode[] = ["qr", "barcode"];
 type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
 type BarcodeFormat = "CODE128" | "EAN13" | "UPC" | "CODE39";
 
@@ -294,27 +292,6 @@ export default function QrBarcodeGeneratorPage() {
     }
   };
 
-  const handleUseScannedInGenerator = (text: string, format: string) => {
-    if (
-      format === "QR CODE" ||
-      format === "DATA MATRIX" ||
-      format === "AZTEC"
-    ) {
-      setQrPreset("text");
-      setPlainText(text);
-      setMode("qr");
-      return;
-    }
-
-    if (format === "EAN-13") setBarcodeFormat("EAN13");
-    else if (format === "UPC-A") setBarcodeFormat("UPC");
-    else if (format === "CODE 39") setBarcodeFormat("CODE39");
-    else setBarcodeFormat("CODE128");
-
-    setBarcodeValue(text);
-    setMode("barcode");
-  };
-
   const effectiveBarcodeError = barcodeValidationError || barcodeRenderError;
 
   return (
@@ -328,12 +305,12 @@ export default function QrBarcodeGeneratorPage() {
       </Suspense>
       <ToolPageHeader
         title="QR & Barcode Studio"
-        description="Generate customizable QR codes & 1D barcodes, or scan from camera and image files"
+        description="Generate customizable QR codes & 1D barcodes locally in your browser"
       />
 
-      {/* 3-Tab Mode Switcher Placed Cleanly Below Header */}
+      {/* 2-Tab Mode Switcher Placed Cleanly Below Header */}
       <div
-        className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-xs w-full"
+        className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/90 shadow-xs w-full"
         role="tablist"
         aria-label="QR and Barcode Tool Modes"
       >
@@ -350,12 +327,6 @@ export default function QrBarcodeGeneratorPage() {
               label: "Barcode Generator",
               mobileLabel: "Barcode",
               icon: Barcode,
-            },
-            {
-              id: "scan",
-              label: "Scan QR / Barcode",
-              mobileLabel: "Scan",
-              icon: ScanLine,
             },
           ] as const
         ).map((tab) => {
@@ -920,11 +891,6 @@ export default function QrBarcodeGeneratorPage() {
             </div>
           </section>
         </div>
-      )}
-
-      {/* TAB 3: QR & Barcode Scanner */}
-      {mode === "scan" && (
-        <CodeScannerPanel onUseInGenerator={handleUseScannedInGenerator} />
       )}
     </ToolPageContainer>
   );

@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import net from 'node:net';
+import { getServerSession } from '@/lib/auth';
+import { validatePublicUrl } from '@/lib/publicUrl';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 const execFileAsync = promisify(execFile);
+
+const RATE_LIMIT_MAX = 20;
+const RATE_LIMIT_WINDOW_MS = 60_000;
 
 interface YtDlpJson {
   title?: string;
@@ -31,35 +36,24 @@ const DEFAULT_FORMATS: MediaFormatOption[] = [
   { id: 'audio', label: 'Audio Only (MP3 / M4A)', ext: 'm4a' },
 ];
 
-function isValidPublicMediaUrl(rawUrl: string): { ok: true; url: string } | { ok: false; message: string } {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    return { ok: false, message: 'Invalid URL format.' };
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, message: 'Only http:// and https:// URLs are supported.' };
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (
-    !host ||
-    host === 'localhost' ||
-    host.endsWith('.local') ||
-    host.endsWith('.localhost') ||
-    (net.isIP(host) !== 0 &&
-      (host.startsWith('127.') ||
-        host.startsWith('10.') ||
-        host.startsWith('192.168.') ||
-        host.startsWith('169.254.') ||
-        host === '::1'))
-  ) {
-    return { ok: false, message: 'Local and private network URLs are blocked.' };
-  }
-  return { ok: true, url: parsed.toString() };
-}
-
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const session = await getServerSession();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return NextResponse.json(
+      { error: 'Sign in required to inspect social media links.' },
+      { status: 401 }
+    );
+  }
+
+  const rate = checkRateLimit(`media-info:${userId}`, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Rate limit exceeded. Please wait before checking more links.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+
   let body: { url?: string };
   try {
     body = (await req.json()) as { url?: string };
@@ -68,19 +62,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const rawUrl = typeof body.url === 'string' ? body.url : '';
-  const check = isValidPublicMediaUrl(rawUrl);
+  const check = await validatePublicUrl(rawUrl);
   if (!check.ok) {
-    return NextResponse.json({ error: check.message }, { status: 400 });
+    return NextResponse.json({ error: check.message }, { status: check.status });
   }
 
   try {
     const { stdout } = await execFileAsync(
       'yt-dlp',
-      ['--dump-single-json', '--no-playlist', '--no-warnings', check.url],
+      ['--dump-single-json', '--no-playlist', '--no-warnings', check.url.toString()],
       {
         timeout: 25_000,
         maxBuffer: 10 * 1024 * 1024,
-      },
+      }
     );
 
     const parsed = JSON.parse(stdout) as YtDlpJson;
@@ -90,14 +84,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       thumbnail: parsed.thumbnail || null,
       duration: typeof parsed.duration === 'number' ? parsed.duration : null,
       uploader: parsed.uploader || parsed.channel || parsed.extractor_key || 'Unknown Source',
-      webpageUrl: parsed.webpage_url || check.url,
+      webpageUrl: parsed.webpage_url || check.url.toString(),
       directUrl: parsed.url || null,
       formats: DEFAULT_FORMATS,
     });
   } catch (err) {
-    const errObj = err as { code?: string; message?: string; stderr?: string };
+    const errObj = err as { code?: string; message?: string };
     const msg = String(errObj.message || '');
-    const stderr = String(errObj.stderr || '');
 
     if (
       errObj.code === 'ENOENT' ||
@@ -112,16 +105,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       });
     }
 
-    const cleanDetail =
-      stderr.split(/\r?\n/).find((l) => l.includes('ERROR:')) ||
-      'Could not extract media info from this URL. Make sure it is public and non-DRM.';
-
+    console.error('[POST /api/media-download/info]', err);
     return NextResponse.json(
       {
         available: true,
-        error: cleanDetail.replace(/^ERROR:\s*/i, ''),
+        error: 'Could not extract media info from this URL. Make sure it is public and non-DRM.',
       },
-      { status: 422 },
+      { status: 422 }
     );
   }
 }

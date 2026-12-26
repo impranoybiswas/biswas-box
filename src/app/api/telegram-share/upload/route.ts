@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/rateLimit';
 import {
   isTelegramStorageConfigured,
   MAX_TELEGRAM_UPLOAD_BYTES,
@@ -10,7 +11,27 @@ import {
 } from '@/lib/telegramStorage';
 import type { SharedFileRecord } from '@/types/telegramShare';
 
+const RATE_LIMIT_MAX = 15;
+const RATE_LIMIT_WINDOW_MS = 5 * 60_000; // 15 uploads per 5 minutes
+
 export async function POST(request: Request) {
+  const session = await getServerSession();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return NextResponse.json(
+      { error: 'Sign in required to upload files to Cloud Share.' },
+      { status: 401 }
+    );
+  }
+
+  const rate = checkRateLimit(`tg-upload:${userId}`, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Upload rate limit exceeded. Please wait a moment before uploading again.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+
   if (!isTelegramStorageConfigured()) {
     return NextResponse.json(
       {
@@ -41,15 +62,13 @@ export async function POST(request: Request) {
 
     if (rawFile.size > MAX_TELEGRAM_UPLOAD_BYTES) {
       return NextResponse.json(
-        { error: 'File exceeds the 50 MB Telegram Bot API upload limit.' },
+        { error: 'File exceeds the Telegram Bot API upload limit.' },
         { status: 413 }
       );
     }
 
-    const session = await getServerSession();
-    const userId = session?.user?.id || 'guest';
     const uploaderName =
-      session?.user?.name || session?.user?.email || 'Guest';
+      session.user.name || session.user.email || 'Signed-in User';
 
     const shareId = crypto.randomBytes(8).toString('base64url');
     const safeFileName = rawFile.name?.trim() || `file-${shareId}`;
@@ -84,8 +103,9 @@ export async function POST(request: Request) {
     );
   } catch (err) {
     console.error('[POST /api/telegram-share/upload]', err);
-    const message =
-      err instanceof Error ? err.message : 'Failed to upload file to Telegram.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to upload file to Telegram Cloud Storage.' },
+      { status: 500 }
+    );
   }
 }
